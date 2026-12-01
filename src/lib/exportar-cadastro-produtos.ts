@@ -15,6 +15,7 @@ import { arred2, calcularPrecosModelo, calcularPreco4 } from "@/lib/precos-model
 import { dadosPuma } from "@/lib/puma-cadastro";
 import { dadosHavaianas, GRUPO_HAVAIANAS } from "@/lib/havaianas-cadastro";
 import { ultimoNome } from "@/lib/identificar-produto";
+import { tamanhosAdidas } from "@/lib/adidas-base";
 
 /**
  * Exporta, no padrão do "Guia do Usuário — Importação de Produtos WQS", os
@@ -111,6 +112,12 @@ export function compararTamanhos(a: string, b: string) {
   const x = chaveOrdem(a);
   const y = chaveOrdem(b);
   return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]);
+}
+
+/** Modelos Adidas e Adidas Fla. */
+function ehModeloAdidas(modelo: string | null | undefined): boolean {
+  const m = norm(modelo);
+  return m === "ADIDAS" || m === "ADIDAS FLA";
 }
 
 function descricaoSemTamanho(desc: string, tam: string | null): string {
@@ -464,11 +471,13 @@ export function tamanhoEDescricaoDoItem(it: {
   emitente: string | null; modelo: string | null; codigo: string; descricao: string;
   ean: string | null; infAdProd: string | null; referencia: string | null;
 }): { tam: string | null; descSemTam: string } {
-  const tamBruto =
-    identificarTamanho({
-      emitente: it.emitente ?? "", modelo: it.modelo, codigo: it.codigo, descricao: it.descricao,
-      ean: it.ean, infAdProd: it.infAdProd, referencia: it.referencia,
-    }) ?? tamanhoGenerico({ codigo: it.codigo, descricao: it.descricao, infAdProd: it.infAdProd });
+  // Adidas: não há regra de tamanho pela nota (o "5" de "ADIOS PRO 5" não é tamanho); tamanhos e EANs vêm da base.
+  const tamBruto = ehModeloAdidas(it.modelo)
+    ? null
+    : identificarTamanho({
+        emitente: it.emitente ?? "", modelo: it.modelo, codigo: it.codigo, descricao: it.descricao,
+        ean: it.ean, infAdProd: it.infAdProd, referencia: it.referencia,
+      }) ?? tamanhoGenerico({ codigo: it.codigo, descricao: it.descricao, infAdProd: it.infAdProd });
   const ok = tamBruto && norm(it.modelo) === "LACOSTE" && !tamanhoPlausivel(tamBruto) ? null : tamBruto;
   const m = norm(it.modelo);
   const tamNaDesc = (m === "PUMA" || m === "CHAMPION") && ok ? ultimoNome(it.descricao) : tamBruto;
@@ -486,17 +495,18 @@ export async function gerarCadastroXlsx(
   }
   const grupos = new Map<string, ItemComTam[]>();
   for (const it of itens) {
-    const tamBruto =
-      identificarTamanho({
-        emitente: it.emitente ?? "",
-        modelo: it.modelo,
-        codigo: it.codigo,
-        descricao: it.descricao,
-        ean: it.ean,
-        infAdProd: it.infAdProd,
-        referencia: it.referencia,
-      }) ??
-      tamanhoGenerico({ codigo: it.codigo, descricao: it.descricao, infAdProd: it.infAdProd });
+    const tamBruto = ehModeloAdidas(it.modelo)
+      ? null // Adidas: tamanhos e EANs saem da base (ver abaixo), nunca da descrição da nota
+      : identificarTamanho({
+          emitente: it.emitente ?? "",
+          modelo: it.modelo,
+          codigo: it.codigo,
+          descricao: it.descricao,
+          ean: it.ean,
+          infAdProd: it.infAdProd,
+          referencia: it.referencia,
+        }) ??
+        tamanhoGenerico({ codigo: it.codigo, descricao: it.descricao, infAdProd: it.infAdProd });
     // Lacoste: a regra antiga devolve a referência do fim da descrição, não o
     // tamanho. Só aceita se parecer tamanho de verdade (senão fica em branco).
     const tamBrutoOk =
@@ -576,7 +586,26 @@ export async function gerarCadastroXlsx(
     let tamanhos = "";
     let eans = "";
     let eanFaltando = false;
-    if (todosComTamanho) {
+    const curvaAdidas = ehModeloAdidas(modelo) ? tamanhosAdidas(referencia) : null;
+    if (ehModeloAdidas(modelo)) {
+      // Adidas: curva de tamanhos e EANs da base; artigo fora da base = tamanhos e EANs em branco.
+      if (curvaAdidas) {
+        const porTam = new Map<string, string>();
+        for (const [t, e] of curvaAdidas) {
+          const c = canonicalizarTamanho(t);
+          if (!porTam.has(c)) porTam.set(c, e);
+        }
+        const ordem = [...porTam.keys()].sort(compararTamanhos);
+        tamanhos = ordem.join(";");
+        eans = ordem.map((t) => porTam.get(t) ?? "").join(";");
+        for (const t of ordem) {
+          const e = porTam.get(t);
+          if (e) eansVistos.set(e, (eansVistos.get(e) ?? 0) + 1);
+        }
+      } else {
+        resumo.semTamanho++;
+      }
+    } else if (todosComTamanho) {
       const porTam = new Map<string, string>();
       for (const it of lista) {
         const t = it.tam!;
@@ -657,6 +686,14 @@ export async function gerarCadastroXlsx(
     // ME LEVA FARM: descrição da nota + código do produto na nota.
     // New Balance: sem o 1º trecho (antes do hífen), sem hífens, sem o tamanho, + código da nota no fim.
     let descricaoFinal = descricao;
+    // Kit Club e Allmix: descrição da nota com o código no fim; cor UNICA, linha UNISSEX, coleção PERMANENTE.
+    const ehKitAllmix = modeloU === "KIT CLUB" || modeloU === "ALLMIX";
+    if (ehKitAllmix) {
+      descricaoFinal = `${descricao} ${maisRecente.codigo.trim()}`.replace(/\s+/g, " ").trim();
+      cor = "UNICA";
+      linha = "UNISSEX";
+      colecao = "PERMANENTE";
+    }
     if (modeloU === "ME LEVA FARM") descricaoFinal = `${descricao} ${maisRecente.codigo.trim()}`.trim();
     else if (modeloU === "NEW BALANCE") {
       const seg = descricao.split("-").map((x) => x.trim()).filter(Boolean);
@@ -750,7 +787,7 @@ export async function gerarCadastroXlsx(
     const mU = norm(String(l[2]));
     // Descrição padrão (fórmula): GRUPO [NOME] REFERENCIAFORNECEDOR COR MODELO.
     // Exceções: ME LEVA FARM e NEW BALANCE (descrição montada a partir da nota, valor fixo).
-    if (mU !== "ME LEVA FARM" && mU !== "NEW BALANCE") {
+    if (mU !== "ME LEVA FARM" && mU !== "NEW BALANCE" && mU !== "KIT CLUB" && mU !== "ALLMIX") {
       const n = row.number;
       const lit = (t: unknown) => `"${String(t ?? "").replace(/"/g, "")}"`;
       const inicio = `B${n}`;
