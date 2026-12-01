@@ -651,6 +651,13 @@ export async function gerarCadastroXlsx(
       linha = "UNISSEX";
       colecao = "PERMANENTE";
     }
+    if (ehModeloAdidas(modelo)) {
+      // Adidas: Grupo = 1ª palavra da descrição da nota (TENIS, CHUTEIRA...; CAMISETA vira TSHIRT) e o
+      // resto (ADIZERO ADIOS PRO 5) é o nome do produto; a descrição fica GRUPO NOME REF COR ADIDAS.
+      const pal = norm(descricao).replace(/\s+/g, " ").trim().split(" ");
+      grupo = primeiraPalavraGrupo(descricao);
+      nomeProd = pal.slice(1).join(" ");
+    }
     const ehHurleyRC = modeloU === "HURLEY" || modeloU === "RIP CURL";
     if (ehHurleyRC) {
       grupo = primeiraPalavraGrupo(descricao);
@@ -795,6 +802,18 @@ export async function gerarCadastroXlsx(
       const c = row.getCell(8);
       c.numFmt = "General";
       c.value = { formula: `TRIM(${inicio}&" "&${nome}J${n}&" "&K${n}&" "&C${n})` } as any;
+    }
+    if (mU === "KIT CLUB" || mU === "ALLMIX") {
+      // Off Rio (Preço 4) = Preço 3 x 1,10 arredondado para 9,99 (fórmula: acompanha o Preço 3 digitado).
+      // Allmix: abaixo de 30 arredonda para 4,99/9,99.
+      const R = `$R${row.number}`;
+      const x = `(${R}*1.1)`;
+      const b999 = `ROUND(MAX(9.99,ROUND((${x}-9.99)/10,0)*10+9.99),2)`;
+      const b499 = `ROUND(MAX(4.99,ROUND((${x}-4.99)/5,0)*5+4.99),2)`;
+      const base = mU === "ALLMIX" ? `IF(${x}<30,${b499},${b999})` : b999;
+      const c = row.getCell(20);
+      c.numFmt = "General";
+      c.value = { formula: `IF(${R}="","",${base})` } as any;
     }
     if (norm(String(l[2])) === "LACOSTE") {
       const f = formulasLacoste(row.number);

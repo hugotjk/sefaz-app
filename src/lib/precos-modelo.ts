@@ -158,13 +158,8 @@ function temPalavra(texto: string, palavras: string[]): boolean {
 export function calcularPreco4(modelo: string | null | undefined, texto: string, preco3: number | null): number | null {
   const modeloU = norm(modelo).trim();
   // Kit Club e Allmix: Off Rio = Preço 3 x 1,10 arredondado para 9,99 (Allmix: 4,99 se muito barato).
-  // O arredondamento nunca pode deixar o Off Rio igual ou abaixo do Preço 3: sobe um degrau (10, ou 5 se barato).
-  if (modeloU === "KIT CLUB" || modeloU === "ALLMIX") {
-    if (preco3 == null) return null;
-    const barato = modeloU === "ALLMIX" && preco3 * 1.1 < LIMITE_MUITO_BARATO;
-    const off = modeloU === "ALLMIX" ? fimBarato(preco3 * 1.1) : fim999(preco3 * 1.1);
-    return off > preco3 ? off : arred2(preco3 + (barato ? 5 : 10));
-  }
+  if (modeloU === "KIT CLUB") return preco3 == null ? null : fim999(preco3 * 1.1);
+  if (modeloU === "ALLMIX") return preco3 == null ? null : fimBarato(preco3 * 1.1);
   if (!temPalavra(`${texto} ${modelo ?? ""}`, ["FLAMENGO", "FLA", "CRF", "FLUMINENSE", "FLU"])) return 0;
   if (preco3 == null) return null;
   if (modeloU === "PUMA" || modeloU.includes("ADIDAS")) return preco3;
