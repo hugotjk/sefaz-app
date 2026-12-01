@@ -378,8 +378,19 @@ function nomeECorKenner(descricao: string, marca: string): { nome: string; cor: 
     const ant = p[iSlash0 - 1];
     if (ant !== marca && !PARAR_NOME.has(ant) && !/^\d/.test(ant)) iSlash = iSlash0 - 1;
   }
-  const cor = iSlash >= 0 ? p.slice(iSlash).join(" ") : "";
-  const fim = iSlash >= 0 ? iSlash : p.length;
+  let cor = iSlash >= 0 ? p.slice(iSlash).join(" ") : "";
+  let fim = iSlash >= 0 ? iSlash : p.length;
+  if (iSlash < 0) {
+    // Sem "/" (ex.: "ZAKH MONO POLIESTER PRETO"): a cor é a última palavra (com OFF/BLUE... antes, se houver),
+    // desde que não seja material/conectivo.
+    const u = p[p.length - 1] ?? "";
+    if (p.length > 2 && u && !PARAR_NOME.has(u) && !/\d/.test(u) && u !== marca) {
+      const ant = p[p.length - 2];
+      const ini = PREFIXO_COR.has(ant) ? p.length - 2 : p.length - 1;
+      cor = p.slice(ini).join(" ");
+      fim = ini;
+    }
+  }
   const iMarca = p.findIndex((w) => w === marca);
   let nome = "";
   if (iMarca >= 0) {
