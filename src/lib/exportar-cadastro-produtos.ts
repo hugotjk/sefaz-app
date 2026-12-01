@@ -518,6 +518,32 @@ export async function gerarCadastroXlsx(
     grupos.set(chave, l);
   }
 
+  // Descrição truncada pela nota: o campo xProd tem limite de tamanho, então o item do
+  // tamanho 44/45 pode vir "…CAFE METAL" enquanto os outros vêm "…CAFE METALICO". Mesmo
+  // modelo + referência, e a descrição curta termina no MEIO de uma palavra da longa =
+  // é o mesmo produto: junta na linha da descrição completa (senão vira linha duplicada).
+  {
+    const porRef = new Map<string, string[]>();
+    for (const chave of grupos.keys()) {
+      const [m, r] = JSON.parse(chave) as [string | null, string | null, string];
+      const k = JSON.stringify([m, r]);
+      porRef.set(k, [...(porRef.get(k) ?? []), chave]);
+    }
+    for (const chaves of porRef.values()) {
+      if (chaves.length < 2) continue;
+      const ord = chaves
+        .map((c) => ({ c, d: (JSON.parse(c) as [unknown, unknown, string])[2] }))
+        .sort((a, b) => b.d.length - a.d.length);
+      for (let i = ord.length - 1; i >= 0; i--) {
+        const curto = ord[i];
+        const longo = ord.slice(0, i).find((o) => o.d.length > curto.d.length && o.d.startsWith(curto.d) && /[A-Z]/.test(o.d[curto.d.length]));
+        if (!longo || !grupos.has(curto.c) || !grupos.has(longo.c)) continue;
+        grupos.get(longo.c)!.push(...grupos.get(curto.c)!);
+        grupos.delete(curto.c);
+      }
+    }
+  }
+
   // New Balance: cada loja paga um custo; o Preço 3 vale o do custo "padrão" (o
   // mais comum entre as notas; empate = o maior). Põe esse item na frente.
   for (const [, lista] of grupos) {
