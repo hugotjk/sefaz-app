@@ -4,7 +4,8 @@ import { EMPRESAS_BANIDAS } from "@/lib/identificar-produto";
 
 // Paginação por MODELO: cada página traz N grupos de Modelo, cada grupo com
 // TODAS as suas referências (nunca corta um Modelo no meio da página).
-export const CONFERENCIA_PRODUTOS_MODELOS_POR_PAGINA = 25;
+// Valor alto de propósito: a lista é mostrada inteira, em uma página só.
+export const CONFERENCIA_PRODUTOS_MODELOS_POR_PAGINA = 100000;
 
 export interface FiltrosConferenciaProdutos {
   emitente: string; // texto livre (contains, case-insensitive) — filtra a lista principal
