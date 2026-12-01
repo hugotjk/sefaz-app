@@ -363,7 +363,14 @@ function nomeECorKenner(descricao: string, marca: string): { nome: string; cor: 
   let p = norm(descricao).replace(/\s+/g, " ").trim().split(" ");
   if (p.length > 1 && /^\d{1,3}$/.test(p[p.length - 1])) p = p.slice(0, -1); // tamanho final
   // cor: da palavra com "/" até o fim (ex.: CREPE/CAQUI BURBERRY)
-  const iSlash = p.findIndex((w) => /^[A-Z]+\/[A-Z]+/.test(w));
+  const iSlash0 = p.findIndex((w) => /^[A-Z]+\/[A-Z]+/.test(w));
+  // Cor composta ("LARANJA K/CAQUI"): se a parte antes da "/" é só 1 letra (K/CAQUI),
+  // o nome da cor começa na palavra anterior (que não seja material nem número).
+  let iSlash = iSlash0;
+  if (iSlash0 > 0 && /^[A-Z]\//.test(p[iSlash0])) {
+    const ant = p[iSlash0 - 1];
+    if (ant !== marca && !PARAR_NOME.has(ant) && !/^\d/.test(ant)) iSlash = iSlash0 - 1;
+  }
   const cor = iSlash >= 0 ? p.slice(iSlash).join(" ") : "";
   const fim = iSlash >= 0 ? iSlash : p.length;
   const iMarca = p.findIndex((w) => w === marca);
