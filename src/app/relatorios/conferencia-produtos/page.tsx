@@ -228,8 +228,6 @@ export default function ConferenciaProdutosPage() {
   const totalProdutos = dados?.totalProdutos ?? 0;
   const porPagina = dados?.porPagina ?? 25;
   const totalPaginas = Math.max(1, Math.ceil(totalModelos / porPagina));
-  const inicio = totalModelos === 0 ? 0 : (pagina - 1) * porPagina + 1;
-  const fim = Math.min(pagina * porPagina, totalModelos);
   const filtroAtivo =
     emitenteAplicado.trim() !== "" ||
     dataInicial !== intervaloPadrao().inicio ||
@@ -585,8 +583,9 @@ export default function ConferenciaProdutosPage() {
 
             <div className="notes-pag">
               <span>
-                Modelos {inicio}&ndash;{fim} de {totalModelos.toLocaleString("pt-BR")}
+                {totalModelos.toLocaleString("pt-BR")} modelo{totalModelos === 1 ? "" : "s"} · {totalProdutos.toLocaleString("pt-BR")} produto{totalProdutos === 1 ? "" : "s"}
               </span>
+              {totalPaginas > 1 && (
               <div className="notes-pag-controles">
                 <button
                   type="button"
@@ -606,6 +605,7 @@ export default function ConferenciaProdutosPage() {
                   Próxima →
                 </button>
               </div>
+              )}
             </div>
           </>
         )}
