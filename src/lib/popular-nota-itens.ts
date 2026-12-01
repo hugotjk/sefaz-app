@@ -65,15 +65,19 @@ export async function avaliarCadastroItens(
 ): Promise<boolean[]> {
   // ---- Path A: EAN -> VariacaoProduto (basta EXISTIR; preço é processo à parte) ----
   const eans = [...new Set(itens.map((i) => i.ean).filter((e): e is string => !!e))];
+  // Só conta variação de produto ATIVO no PDV (produto inativo não é "cadastrado": tem que ser ativado).
   const eansOk = new Set(
     eans.length
       ? (
-          await prisma.variacaoProduto.findMany({
-            where: { ean: { in: eans } },
-            select: { ean: true },
-          })
+          await prisma.$queryRaw<{ ean: string }[]>(Prisma.sql`
+            SELECT DISTINCT v."ean" AS ean
+              FROM "VariacaoProduto" v
+              LEFT JOIN "Produto" p ON p."id" = v."produtoId"
+             WHERE v."ean" IN (${Prisma.join(eans)})
+               AND (p."id" IS NULL OR p."inativo" = false)
+          `)
         )
-          .map((v) => v.ean!)
+          .map((v) => v.ean)
           .filter(Boolean)
       : []
   );
@@ -126,6 +130,7 @@ export async function avaliarCadastroItens(
       FROM "Produto"
       WHERE upper(trim("referenciaFornecedor")) IN (${Prisma.join(refsExato)})
         AND upper(trim("modeloNome"))           IN (${Prisma.join(modsU)})
+        AND "inativo" = false
     `);
     for (const p of r) paresOk.add(JSON.stringify(["EXACT", p.ref, p.modelo]));
   }
@@ -137,6 +142,7 @@ export async function avaliarCadastroItens(
       FROM "Produto"
       WHERE left(regexp_replace("referenciaFornecedor", '[^0-9]', '', 'g'), 8) IN (${Prisma.join(refsPrefixo)})
         AND upper(trim("modeloNome"))                                          IN (${Prisma.join(modsU)})
+        AND "inativo" = false
     `);
     for (const p of r) paresOk.add(JSON.stringify(["PREFIX", p.pref, p.modelo]));
   }

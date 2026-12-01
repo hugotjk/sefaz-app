@@ -24,6 +24,7 @@ export async function reavaliarCadastroRecentes(dias = 3): Promise<number> {
                         upper(trim(p."modeloNome")) AS modelo
           FROM "Produto" p
          WHERE p."updatedAt" > now() - ($1::int * interval '1 day')
+           AND p."inativo" = false
            AND p."referenciaFornecedor" IS NOT NULL
            AND p."modeloNome" IS NOT NULL
       ) r
@@ -44,6 +45,7 @@ export async function reavaliarCadastroRecentes(dias = 3): Promise<number> {
           FROM "VariacaoProduto" v
           JOIN "Produto" p ON p."id" = v."produtoId"
          WHERE p."updatedAt" > now() - ($1::int * interval '1 day')
+           AND p."inativo" = false
            AND v."ean" IS NOT NULL AND v."ean" <> ''
       ) e
      WHERE ni."temCadastro" = false
@@ -74,6 +76,7 @@ export async function vincularCadastroDeProdutos(produtoIds: string[]): Promise<
            AND EXISTS (
              SELECT 1 FROM "Produto" p
               WHERE p."id" = ANY($1::text[])
+                AND p."inativo" = false
                 AND upper(trim(p."referenciaFornecedor")) = upper(trim(ni."referenciaFornecedorIdentificada"))
                 AND upper(trim(p."modeloNome")) = upper(trim(ni."modeloIdentificado"))
            )
@@ -82,6 +85,7 @@ export async function vincularCadastroDeProdutos(produtoIds: string[]): Promise<
            ni."ean" IS NOT NULL
            AND EXISTS (
              SELECT 1 FROM "VariacaoProduto" v
+               JOIN "Produto" pv ON pv."id" = v."produtoId" AND pv."inativo" = false
               WHERE v."produtoId" = ANY($1::text[])
                 AND v."ean" = ni."ean"
            )

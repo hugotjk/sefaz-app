@@ -11,11 +11,13 @@ interface ProdutoSemCadastro {
   emitenteNome: string | null;
   comRegraEspecifica: boolean;
   nNotas: number;
+  inativosPdv: string[];
 }
 
 interface GrupoModelo {
   modelo: string | null;
   produtos: ProdutoSemCadastro[];
+  qtdInativos: number;
 }
 
 interface FornecedorSemRegra {
@@ -204,8 +206,9 @@ export default function ConferenciaProdutosPage() {
   function alternarModelo(g: GrupoModelo) {
     setSelecionados((prev) => {
       const prox = new Set(prev);
-      const todos = g.produtos.every((p) => prox.has(p.chave));
-      for (const p of g.produtos) {
+      const cadastraveis = g.produtos.filter((p) => p.inativosPdv.length === 0); // inativo: ativar, não cadastrar
+      const todos = cadastraveis.every((p) => prox.has(p.chave));
+      for (const p of cadastraveis) {
         if (todos) prox.delete(p.chave);
         else prox.add(p.chave);
       }
@@ -504,6 +507,7 @@ export default function ConferenciaProdutosPage() {
                 const ck = chaveModelo(g.modelo);
                 const aberto = abertos.has(ck);
                 const marcados = g.produtos.filter((p) => selecionados.has(p.chave)).length;
+                const cadastraveis = g.produtos.filter((p) => p.inativosPdv.length === 0).length;
                 return (
                   <div key={ck} className={`cp-grupo${aberto ? " aberto" : ""}`}>
                     <div className="cp-grupo-topo">
@@ -513,9 +517,9 @@ export default function ConferenciaProdutosPage() {
                     >
                       <input
                         type="checkbox"
-                        checked={marcados === g.produtos.length && g.produtos.length > 0}
+                        checked={marcados === cadastraveis && cadastraveis > 0}
                         ref={(el) => {
-                          if (el) el.indeterminate = marcados > 0 && marcados < g.produtos.length;
+                          if (el) el.indeterminate = marcados > 0 && marcados < cadastraveis;
                         }}
                         onChange={() => alternarModelo(g)}
                         aria-label={`Selecionar todos os produtos de ${g.modelo ?? "sem modelo"}`}
@@ -538,16 +542,26 @@ export default function ConferenciaProdutosPage() {
                         {g.produtos.length} referência
                         {g.produtos.length === 1 ? "" : "s"}
                       </span>
+                      {g.qtdInativos > 0 && (
+                        <span
+                          className="cp-tag-inativo"
+                          title="Há produtos deste modelo inativos no PDV: ative em vez de cadastrar"
+                        >
+                          {g.qtdInativos} p/ ativar
+                        </span>
+                      )}
                     </button>
                     </div>
                     {aberto && (
                       <div className="cp-refs">
                         {g.produtos.map((p) => (
-                          <div key={p.chave} className="cp-ref cp-ref-selecionavel">
+                          <div key={p.chave} className={`cp-ref cp-ref-selecionavel${p.inativosPdv.length > 0 ? " cp-ref-inativo" : ""}`}>
                             <label className="cp-sel" title="Marcar este produto">
                               <input
                                 type="checkbox"
                                 checked={selecionados.has(p.chave)}
+                                disabled={p.inativosPdv.length > 0}
+                                title={p.inativosPdv.length > 0 ? "Inativo no PDV: ative o produto em vez de cadastrar" : undefined}
                                 onChange={() => alternarProduto(p.chave)}
                                 aria-label={`Selecionar ${p.referencia ?? "produto"}`}
                               />
@@ -557,6 +571,11 @@ export default function ConferenciaProdutosPage() {
                               <span className="cp-ref-desc-txt" title={p.descricao}>
                                 {p.descricao}
                               </span>
+                              {p.inativosPdv.length > 0 && (
+                                <span className="cp-alerta-inativo">
+                                  ⚠ INATIVO NO PDV (cód. {p.inativosPdv.join(", ")}) — ATIVAR o produto, NÃO cadastrar
+                                </span>
+                              )}
                               <span className="cp-ref-meta">
                                 {p.nNotas} nota{p.nNotas === 1 ? "" : "s"}
                                 {!p.comRegraEspecifica && (

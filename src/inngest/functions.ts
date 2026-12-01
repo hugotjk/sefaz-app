@@ -781,6 +781,7 @@ export const syncProdutos = inngest.createFunction(
               grupoNome: p.Grupo || null,
               compradorId: p.CompradorId != null ? String(p.CompradorId) : null,
               compradorNome: p.Comprador || null,
+              inativo: !!p.Inativo,
             };
             ops.push(
               prisma.produto.upsert({

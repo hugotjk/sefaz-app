@@ -122,6 +122,7 @@ async function main() {
         grupoNome: p.Grupo || null,
         compradorId: p.CompradorId != null ? String(p.CompradorId) : null,
         compradorNome: p.Comprador || null,
+        inativo: !!p.Inativo,
       }));
       const variacoesData = falta.flatMap((p) =>
         (p.Variacoes ?? []).map((v) => ({ id: v.Id, produtoId: chaveDe(p), redeId: p.RedeId ?? redeId }))
