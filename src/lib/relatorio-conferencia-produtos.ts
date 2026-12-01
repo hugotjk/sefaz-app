@@ -29,11 +29,16 @@ export interface ProdutoSemCadastro {
   comRegraEspecifica: boolean;
   // em quantas notas distintas esse produto apareceu
   nNotas: number;
+  // Códigos do PDV dos produtos INATIVOS com esta referência+modelo (ex.: "148825"). Quando preenchido,
+  // a ação é ATIVAR o produto no PDV, não cadastrar.
+  inativosPdv: string[];
 }
 
 export interface GrupoModeloSemCadastro {
   modelo: string | null;
   produtos: ProdutoSemCadastro[];
+  // quantos produtos do modelo estão inativos no PDV (para a etiqueta do modelo)
+  qtdInativos: number;
 }
 
 export interface FornecedorSemRegra {
@@ -210,16 +215,35 @@ export async function montarConferenciaProdutos(
     ORDER BY lower(g.modelo) ASC NULLS LAST, lower(g.referencia) ASC NULLS LAST
   `);
 
+  // Produtos INATIVOS no PDV com a mesma referência+modelo de algum item da lista: o caminho é ativar, não cadastrar.
+  const inativosPorPar = new Map<string, string[]>();
+  const refsLista = [...new Set(rows.map((r) => (r.referencia ?? "").trim().toUpperCase()).filter(Boolean))];
+  if (refsLista.length > 0) {
+    const inativos = await prisma.$queryRaw<{ id: string; ref: string; modelo: string }[]>(Prisma.sql`
+      SELECT p."id", upper(trim(p."referenciaFornecedor")) AS ref, upper(trim(p."modeloNome")) AS modelo
+        FROM "Produto" p
+       WHERE p."inativo" = true
+         AND upper(trim(p."referenciaFornecedor")) IN (${Prisma.join(refsLista)})
+    `);
+    for (const p of inativos) {
+      const k = JSON.stringify([p.modelo, p.ref]);
+      inativosPorPar.set(k, [...(inativosPorPar.get(k) ?? []), p.id.split(":").pop() ?? p.id]);
+    }
+  }
+
   // Agrupa por Modelo, preservando a ordem alfabética já vinda do SQL.
   const porModelo = new Map<string, GrupoModeloSemCadastro>();
   for (const r of rows) {
     const chaveModelo = r.modelo ?? " "; // null vira uma chave estável
     let g = porModelo.get(chaveModelo);
     if (!g) {
-      g = { modelo: r.modelo, produtos: [] };
+      g = { modelo: r.modelo, produtos: [], qtdInativos: 0 };
       porModelo.set(chaveModelo, g);
     }
+    const inativosPdv = inativosPorPar.get(JSON.stringify([(r.modelo ?? "").trim().toUpperCase(), (r.referencia ?? "").trim().toUpperCase()])) ?? [];
+    if (inativosPdv.length > 0) g.qtdInativos++;
     g.produtos.push({
+      inativosPdv,
       chave: JSON.stringify([r.modelo, r.referencia]),
       referencia: r.referencia,
       descricao: r.descricao,

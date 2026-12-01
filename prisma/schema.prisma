@@ -94,6 +94,9 @@ model Produto {
   primeiroSyncEm       DateTime @default(now())
   // DataAtualizacao que vem do PDV (muda ao cadastrar/editar, inclusive preço).
   dataAtualizacaoPdv   DateTime?
+  // Produto inativo no PDV (campo Inativo da API). Não conta como "cadastrado" na conferência de
+  // notas: o item aparece como "ativar no PDV" em vez de "cadastrar".
+  inativo              Boolean  @default(false)
 
   @@index([redeId])
   // Filtros do relatório de Movimentação Resumida (equality + SELECT DISTINCT).

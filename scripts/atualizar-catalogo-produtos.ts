@@ -79,6 +79,7 @@ function camposDoPdv(p: ProdutoPdv, redeId: number) {
     grupoNome: p.Grupo || null,
     compradorId: p.CompradorId != null ? String(p.CompradorId) : null,
     compradorNome: p.Comprador || null,
+    inativo: !!p.Inativo,
   };
 }
 type Campos = ReturnType<typeof camposDoPdv>;
@@ -131,7 +132,7 @@ async function main() {
         select: {
           id: true, redeId: true, nome: true, referenciaFornecedor: true, fornecedorId: true,
           fornecedorNome: true, modeloId: true, modeloNome: true, colecaoId: true, colecaoNome: true,
-          grupoId: true, grupoNome: true, compradorId: true, compradorNome: true,
+          grupoId: true, grupoNome: true, compradorId: true, compradorNome: true, inativo: true,
         },
       })
     );
