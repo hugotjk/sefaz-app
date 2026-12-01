@@ -24,6 +24,22 @@ export function teto999(v: number) {
   return arred2(k * 10 + 9.99);
 }
 
+/**
+ * Arredonda para o valor mais próximo terminado em 4,99 ou 9,99 (4,99; 9,99; 14,99; 19,99...).
+ * Usado em produto muito barato, onde pular de 9,99 em 9,99 distorce o markup.
+ */
+export function fim499(v: number) {
+  if (v <= 4.99) return 4.99;
+  const k = Math.round((v - 4.99) / 5);
+  return arred2(k * 5 + 4.99);
+}
+
+/** Abaixo disso o produto é "muito barato" e o preço termina em 4,99 ou 9,99 (Allmix, Kit Club). */
+const LIMITE_MUITO_BARATO = 30;
+function fimBarato(v: number) {
+  return v < LIMITE_MUITO_BARATO ? fim499(v) : fim999(v);
+}
+
 const MULT_FIXO: Record<string, number> = { HURLEY: 2.9, "RIP CURL": 2.4, "NEW BALANCE": 2.3, BRAZILINE: 2.35, "BETEL FLA": 2.4, "STARTER FLA": 2.4, COIMBRA: 2.5, PUMA: 2.41 };
 
 /** Adidas e Adidas Fla: o preço certo é o RRP da base da Adidas (artigo = referência). */
@@ -42,6 +58,7 @@ export function modeloTemRegraDePreco(modelo: string | null | undefined): boolea
     m.includes("REDLEY") ||
     m === "OAKLEY" ||
     m === "HAVAIANAS" ||
+    m === "ALLMIX" ||
     ehAdidas(m) ||
     m in MULT_FIXO
   );
@@ -111,6 +128,10 @@ export function calcularPrecosModelo(a: {
     const rrp = precoAdidas(a.referencia);
     if (rrp != null) preco3 = rrp;
   }
+  if (modeloU === "ALLMIX" && preco2 != null) {
+    // Markup médio 2,50 sobre o Preço 2, terminando em 9,99 (em 4,99 quando muito barato).
+    return { preco1: arred2(preco1 ?? 0), preco2: arred2(preco2), preco3: arred2(fimBarato(preco2 * 2.5)), multiplicador: 2.5 };
+  }
   if (modeloU === "HAVAIANAS" && preco2 != null) {
     // Markup mínimo de 2,2 sobre o Preço 2, sempre terminando em 9,99 (arredonda para cima).
     return { preco1: arred2(preco1 ?? 0), preco2: arred2(preco2), preco3: arred2(teto999(preco2 * 2.2)), multiplicador: 2.2 };
@@ -131,11 +152,14 @@ function temPalavra(texto: string, palavras: string[]): boolean {
 }
 
 /**
- * Preço 4: 0 para o que não é Flamengo/Fluminense. Fla/Flu: Preço 3 + 10%
+ * Preço 4 (Off Rio): 0 para o que não é Flamengo/Fluminense. Fla/Flu: Preço 3 + 10%
  * (Adidas e Puma repetem o Preço 3); em branco (null) enquanto o Preço 3 não existe.
  */
 export function calcularPreco4(modelo: string | null | undefined, texto: string, preco3: number | null): number | null {
   const modeloU = norm(modelo).trim();
+  // Kit Club e Allmix: Off Rio = Preço 3 x 1,10 arredondado para 9,99 (Allmix: 4,99 se muito barato).
+  if (modeloU === "KIT CLUB") return preco3 == null ? null : fim999(preco3 * 1.1);
+  if (modeloU === "ALLMIX") return preco3 == null ? null : fimBarato(preco3 * 1.1);
   if (!temPalavra(`${texto} ${modelo ?? ""}`, ["FLAMENGO", "FLA", "CRF", "FLUMINENSE", "FLU"])) return 0;
   if (preco3 == null) return null;
   if (modeloU === "PUMA" || modeloU.includes("ADIDAS")) return preco3;
