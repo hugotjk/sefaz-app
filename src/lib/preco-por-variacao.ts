@@ -1,4 +1,20 @@
-import { listarPrecos, type PrecoPdv } from "@/lib/pdvapi";
+import { listarPrecos, PdvHttpError, type PrecoPdv } from "@/lib/pdvapi";
+
+const ESPERAS_RETRY_MS = [3000, 10000, 25000];
+const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A API de preços do PDV devolve 500/503 de forma intermitente: tenta de novo com espera. */
+async function listarPrecosComRetry(tabelaId: number, pagina: number) {
+  for (let t = 0; ; t++) {
+    try {
+      return await listarPrecos(tabelaId, { pagina, tamanhoPagina: 50 });
+    } catch (err) {
+      const transitorio = err instanceof PdvHttpError ? err.status >= 500 : true;
+      if (!transitorio || t >= ESPERAS_RETRY_MS.length) throw err;
+      await dormir(ESPERAS_RETRY_MS[t]);
+    }
+  }
+}
 
 /**
  * Busca o preço de variações específicas na tabela de preços do PDV SEM varrer tudo.
@@ -25,7 +41,7 @@ export async function precosPorVariacao(
     const c = cache.get(n);
     if (c) return c;
     chamadas++;
-    const { registros } = await listarPrecos(tabelaId, { pagina: n, tamanhoPagina: 50 });
+    const { registros } = await listarPrecosComRetry(tabelaId, n);
     cache.set(n, registros);
     return registros;
   };
