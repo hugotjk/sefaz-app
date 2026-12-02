@@ -40,7 +40,7 @@ function fimBarato(v: number) {
   return v < LIMITE_MUITO_BARATO ? fim499(v) : fim999(v);
 }
 
-const MULT_FIXO: Record<string, number> = { HURLEY: 2.9, "RIP CURL": 2.4, "NEW BALANCE": 2.3, BRAZILINE: 2.35, "BETEL FLA": 2.4, "STARTER FLA": 2.4, COIMBRA: 2.5, PUMA: 2.41 };
+const MULT_FIXO: Record<string, number> = { HURLEY: 2.9, "RIP CURL": 2.4, "NEW BALANCE": 2.3, BRAZILINE: 2.35, "BETEL FLA": 2.4, "STARTER FLA": 2.4, COIMBRA: 2.5, PUMA: 2.41, "TEXNEO+": 2.4 };
 
 /** Adidas e Adidas Fla: o preço certo é o RRP da base da Adidas (artigo = referência). */
 const ehAdidas = (m: string) => m === "ADIDAS" || m === "ADIDAS FLA";
@@ -160,6 +160,8 @@ export function calcularPreco4(modelo: string | null | undefined, texto: string,
   // Kit Club e Allmix: Off Rio = Preço 3 x 1,10 arredondado para 9,99 (Allmix: 4,99 se muito barato).
   if (modeloU === "KIT CLUB") return preco3 == null ? null : fim999(preco3 * 1.1);
   if (modeloU === "ALLMIX") return preco3 == null ? null : fimBarato(preco3 * 1.1);
+  // Texneo+ (Next Eleven): Preço 4 = Preço 3 x 1,10 arredondado para 9,99 (mesma regra do Kit Club).
+  if (modeloU === "TEXNEO+") return preco3 == null ? null : fim999(preco3 * 1.1);
   if (!temPalavra(`${texto} ${modelo ?? ""}`, ["FLAMENGO", "FLA", "CRF", "FLUMINENSE", "FLU"])) return 0;
   if (preco3 == null) return null;
   if (modeloU === "PUMA" || modeloU.includes("ADIDAS")) return preco3;

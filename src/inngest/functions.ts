@@ -2151,6 +2151,7 @@ export const reavaliarCadastroNotaItens = inngest.createFunction(
               ean: true,
               referenciaFornecedorIdentificada: true,
               modeloIdentificado: true,
+              descricao: true,
               note: { select: { emitenteNome: true } },
             },
           });
@@ -2164,6 +2165,7 @@ export const reavaliarCadastroNotaItens = inngest.createFunction(
               referenciaFornecedor: i.referenciaFornecedorIdentificada,
               modelo: i.modeloIdentificado,
               emitente: i.note.emitenteNome,
+              descricao: i.descricao,
             }))
           );
           const idsQueBatem = itens.filter((_, idx) => flags[idx]).map((i) => i.id);
