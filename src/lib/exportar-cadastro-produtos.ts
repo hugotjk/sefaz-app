@@ -16,6 +16,7 @@ import { dadosPuma } from "@/lib/puma-cadastro";
 import { dadosHavaianas, GRUPO_HAVAIANAS } from "@/lib/havaianas-cadastro";
 import { ultimoNome } from "@/lib/identificar-produto";
 import { tamanhosAdidas } from "@/lib/adidas-base";
+import { ehTexneo, tamanhoNextEleven, corParaCadastro, FORNECEDOR_NEXT_ELEVEN } from "@/lib/next-eleven";
 
 /**
  * Exporta, no padrão do "Guia do Usuário — Importação de Produtos WQS", os
@@ -529,7 +530,9 @@ export async function gerarCadastroXlsx(
     // tamanho. Só aceita se parecer tamanho de verdade (senão fica em branco).
     const tamBrutoOk =
       tamBruto && norm(it.modelo) === "LACOSTE" && !tamanhoPlausivel(tamBruto) ? null : tamBruto;
-    const tam = tamBrutoOk ? canonicalizarTamanho(tamBrutoOk) : null;
+    const tamCanon = tamBrutoOk ? canonicalizarTamanho(tamBrutoOk) : null;
+    // Texneo+ (Next Eleven): tamanho infantil numérico vai com "A" no PDV (4 -> 4A).
+    const tam = ehTexneo(it.modelo) ? tamanhoNextEleven(tamCanon) : tamCanon;
     // PUMA: o tamanho do PDV (GG) não é o texto da nota (XL): tira a última palavra da descrição.
     // CHAMPION: a nota traz o tamanho como "G/L", "GG/XL", "M/M", "P/S"... no fim da
     // descrição, e o tamanho do PDV é só a 1ª parte (G, GG...). Tira a última palavra
@@ -728,6 +731,14 @@ export async function gerarCadastroXlsx(
       cor = hv.cor;
       nomeProd = hv.nome;
     }
+    if (ehTexneo(modelo)) {
+      // Next Eleven: "T SHIRT ..." = TSHIRT; Linha pelos tamanhos (4A–16A = INFANTO, letras = MASCULINA);
+      // cor = trecho entre as 2 últimas barras da descrição (sem "RELEVO ARMY3D" etc.).
+      grupo = /^T\s*SHIRT\b/.test(norm(descricao)) ? "TSHIRT" : primeiraPalavraGrupo(descricao);
+      cor = corParaCadastro(descricao);
+      const tamsNE = lista.map((i) => i.tam).filter((t): t is string => !!t);
+      linha = tamsNE.length && tamsNE.every((t) => /^\d{1,2}A?$/.test(t)) ? "INFANTO" : "MASCULINA";
+    }
     if (modeloU === "OAKLEY") {
       if (/\bTEE\b/.test(norm(descricao))) grupo = "TSHIRT";
       linha = "MASCULINA";
@@ -770,6 +781,7 @@ export async function gerarCadastroXlsx(
 
     // ---- fornecedor ------------------------------------------------------------
     let fornecedor = modelo ? fornPdv.get(modelo.toUpperCase().trim()) ?? "" : "";
+    if (ehTexneo(modelo)) fornecedor = FORNECEDOR_NEXT_ELEVEN;
     if (fornecedor) resumo.fornecedorDoPdv++;
     else {
       fornecedor = emitente;

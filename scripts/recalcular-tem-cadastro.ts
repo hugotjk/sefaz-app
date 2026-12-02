@@ -22,6 +22,7 @@ async function main() {
       id: true,
       ean: true,
       modeloIdentificado: true,
+      descricao: true,
       referenciaFornecedorIdentificada: true,
       temCadastro: true,
       note: { select: { emitenteNome: true } },
@@ -43,6 +44,7 @@ async function main() {
         referenciaFornecedor: it.referenciaFornecedorIdentificada,
         modelo: it.modeloIdentificado,
         emitente: it.note.emitenteNome,
+        descricao: it.descricao,
       }))
     );
     flags.forEach((f, j) => (novos[i + j] = f));

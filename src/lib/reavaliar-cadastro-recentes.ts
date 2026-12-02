@@ -27,6 +27,7 @@ export async function reavaliarCadastroRecentes(dias = 3): Promise<number> {
            AND p."inativo" = false
            AND p."referenciaFornecedor" IS NOT NULL
            AND p."modeloNome" IS NOT NULL
+           AND upper(trim(p."modeloNome")) <> 'TEXNEO+' -- Texneo+ confere também a COR (avaliarCadastroItens)
       ) r
      WHERE ni."temCadastro" = false
        AND ni."referenciaFornecedorIdentificada" IS NOT NULL
@@ -79,6 +80,7 @@ export async function vincularCadastroDeProdutos(produtoIds: string[]): Promise<
                 AND p."inativo" = false
                 AND upper(trim(p."referenciaFornecedor")) = upper(trim(ni."referenciaFornecedorIdentificada"))
                 AND upper(trim(p."modeloNome")) = upper(trim(ni."modeloIdentificado"))
+                AND upper(trim(p."modeloNome")) <> 'TEXNEO+' -- Texneo+ confere também a COR (avaliarCadastroItens)
            )
          )
          OR (

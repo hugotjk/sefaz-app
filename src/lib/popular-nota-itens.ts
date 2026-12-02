@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { parseNFeXml } from "@/lib/parse-nfe-xml";
+import { ehTexneo, chaveCor, chaveCorDaNota } from "@/lib/next-eleven";
 import {
   identificarModelo,
   identificarReferenciaFornecedor,
@@ -20,6 +21,8 @@ export interface ItemParaAvaliar {
   modelo: string | null | undefined;
   /** = Note.emitenteNome — decide igualdade x prefixo na comparação de referência */
   emitente?: string | null;
+  /** Descrição da nota. Só é usada no modelo Texneo+ (Next Eleven), onde a COR faz parte da conferência. */
+  descricao?: string | null;
 }
 
 // Emitentes cuja referência no catálogo é "8dígitos-2dígitos" (ex "80405235-03")
@@ -147,8 +150,35 @@ export async function avaliarCadastroItens(
     for (const p of r) paresOk.add(JSON.stringify(["PREFIX", p.pref, p.modelo]));
   }
 
+  // ---- Texneo+ (Next Eleven): mesma referência é usada por cores diferentes, então a conferência é
+  // EAN OU (referência + modelo + COR). Cor da nota = trecho entre as 2 últimas barras da descrição.
+  const refsTex = [
+    ...new Set(
+      itens
+        .filter((i) => ehTexneo(i.modelo) && chaveCorDaNota(i.descricao))
+        .map((i) => norm(i.referenciaFornecedor))
+        .filter(Boolean)
+    ),
+  ];
+  const refCorTexOk = new Set<string>();
+  if (refsTex.length) {
+    const r = await prisma.$queryRaw<{ ref: string; cor: string | null }[]>(Prisma.sql`
+      SELECT DISTINCT upper(trim(p."referenciaFornecedor")) AS ref, v."cor" AS cor
+        FROM "Produto" p
+        JOIN "VariacaoProduto" v ON v."produtoId" = p."id"
+       WHERE upper(trim(p."referenciaFornecedor")) IN (${Prisma.join(refsTex)})
+         AND upper(trim(p."modeloNome")) = 'TEXNEO+'
+         AND p."inativo" = false
+    `);
+    for (const p of r) refCorTexOk.add(`${p.ref}|${chaveCor(p.cor)}`);
+  }
+
   return itens.map((i) => {
     if (i.ean && eansOk.has(i.ean)) return true;
+    if (ehTexneo(i.modelo)) {
+      const cor = chaveCorDaNota(i.descricao);
+      if (cor) return refCorTexOk.has(`${norm(i.referenciaFornecedor)}|${cor}`);
+    }
     const mods = modelosAceitos(i);
     if (!mods.length) return false;
     if (usaPrefixo(i.emitente)) {
@@ -241,6 +271,7 @@ export async function popularNotaItens(
       referenciaFornecedor: d.referenciaFornecedorIdentificada,
       modelo: d.modeloIdentificado,
       emitente,
+      descricao: d.descricao,
     }))
   );
   dados.forEach((d, i) => {
