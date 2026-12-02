@@ -1413,6 +1413,7 @@ export const syncPrecosProdutosRecentes = inngest.createFunction(
 
     let encontrados = 0;
     let chamadas = 0;
+    let gruposComErro = 0;
     for (let i = 0; i < alvos.length; i += VARIACOES_POR_PASSO_PRECOS) {
       const lote = alvos.slice(i, i + VARIACOES_POR_PASSO_PRECOS);
       const r = await step.run(`precos-lote-${i}`, async () => {
@@ -1420,12 +1421,19 @@ export const syncPrecosProdutosRecentes = inngest.createFunction(
         const tam = Math.ceil(lote.length / SUBGRUPOS_PARALELOS_PRECOS);
         const grupos: string[][] = [];
         for (let k = 0; k < lote.length; k += tam) grupos.push(lote.slice(k, k + tam));
-        const res = await Promise.all(grupos.map((g) => precosPorVariacao(tabelaId, g, totalPaginas)));
+        // allSettled: se o PDV falhar num sub-grupo (mesmo após os retries), os outros
+        // são salvos e a execução não cai; as variações sem preço entram na próxima.
+        const res = await Promise.allSettled(grupos.map((g) => precosPorVariacao(tabelaId, g, totalPaginas)));
         const todos = new Map<string, { preco: number; promo: number }>();
         let ch = 0;
+        let gruposComErro = 0;
         for (const x of res) {
-          ch += x.chamadas;
-          for (const [k, v] of x.precos) todos.set(k, v);
+          if (x.status === "rejected") {
+            gruposComErro++;
+            continue;
+          }
+          ch += x.value.chamadas;
+          for (const [k, v] of x.value.precos) todos.set(k, v);
         }
         if (todos.size) {
           await prisma.$executeRaw(Prisma.sql`
@@ -1434,12 +1442,13 @@ export const syncPrecosProdutosRecentes = inngest.createFunction(
             ON CONFLICT ("variacaoId") DO UPDATE SET "preco" = EXCLUDED."preco", "precoPromocional" = EXCLUDED."precoPromocional", "updatedAt" = NOW()
           `);
         }
-        return { achados: todos.size, chamadas: ch };
+        return { achados: todos.size, chamadas: ch, gruposComErro };
       });
       encontrados += r.achados;
       chamadas += r.chamadas;
+      gruposComErro += r.gruposComErro;
     }
-    return { tabelaId, totalPaginas, variacoesAlvo: alvos.length, encontrados, chamadas };
+    return { tabelaId, totalPaginas, variacoesAlvo: alvos.length, encontrados, chamadas, gruposComErro };
   }
 );
 
