@@ -22,7 +22,8 @@ export function corBrutaNextEleven(descricao: string | null | undefined): string
 }
 
 // Palavras que a nota acrescenta depois da cor e que não fazem parte dela ("PRETO RELEVO ARMY3D").
-const EXTRA_COR = /^(RELEVO|JACQUARD\w*|\w*3D)$/;
+// FLAMENGO: a nota diz "VERMELHO FLAMENGO" e o PDV cadastra só "VERMELHO".
+const EXTRA_COR = /^(RELEVO|JACQUARD\w*|\w*3D|FLAMENGO)$/;
 const FEMININO: Record<string, string> = { PRETA: "PRETO", BRANCA: "BRANCO", VERMELHA: "VERMELHO", AZULA: "AZUL" };
 
 /** Chave de comparação da cor: sem acento/pontuação, sem palavras extras, feminino→masculino, tokens ordenados. */
