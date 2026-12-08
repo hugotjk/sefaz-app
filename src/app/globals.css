@@ -837,3 +837,7 @@ h2 { font-size: 16px; margin: 0 0 12px; }
   display: block; margin: 2px 0; padding: 4px 8px; border-radius: 6px;
   background: #c62828; color: #fff; font-size: 12.5px; font-weight: 700;
 }
+
+.logo-img { border-radius: 7px; margin-right: 8px; vertical-align: middle; }
+.sidebar-logo { display: flex; align-items: center; }
+.topbar-mobile { align-items: center; }
