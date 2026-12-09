@@ -28,10 +28,14 @@ async function listarPrecosComRetry(tabelaId: number, pagina: number) {
 export async function precosPorVariacao(
   tabelaId: number,
   ids: string[],
-  totalPaginas: number
+  totalPaginas: number,
+  // Cache de páginas OPCIONAL, compartilhado entre chamadas: as páginas do "meio" da tabela são
+  // visitadas por TODA busca binária, então reaproveitá-las entre lotes corta bem as consultas ao PDV.
+  // Quem passa o cache é responsável por descartá-lo de tempos em tempos (preço envelhece).
+  cacheCompartilhado?: Map<number, PrecoPdv[]>
 ): Promise<{ precos: Map<string, { preco: number; promo: number }>; chamadas: number }> {
   const alvos = [...new Set(ids)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  const cache = new Map<number, PrecoPdv[]>();
+  const cache = cacheCompartilhado ?? new Map<number, PrecoPdv[]>();
   const precos = new Map<string, { preco: number; promo: number }>();
   const guarda = (alvo: string, r: PrecoPdv) =>
     precos.set(alvo, { preco: Number(r.PrecoOriginal ?? 0), promo: Number(r.PrecoPromocional ?? 0) });

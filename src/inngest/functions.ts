@@ -29,6 +29,7 @@ import {
   listarEstoqueDaVariacao,
   listarTabelasPreco,
   listarPrecos,
+  type PrecoPdv,
 } from "@/lib/pdvapi";
 
 // Intervalo mínimo entre chamadas consecutivas ao MESMO certificado, pra não
@@ -955,6 +956,18 @@ const ALTERADOS_PRODUTOS_POR_LOTE = 10;
 // Só considera produtos alterados nos últimos N dias (o resto é do varredor diário).
 const ALTERADOS_JANELA_DIAS = 7;
 
+// Cache de páginas da tabela de preços, vivo só durante uma execução da rotina (e descartado após
+// ALTERADOS_CACHE_PRECO_TTL_MS): os lotes rodam em steps separados, mas no mesmo processo, então as
+// páginas "do meio" da busca binária são lidas uma vez só em vez de uma vez por lote.
+const ALTERADOS_CACHE_PRECO_TTL_MS = 15 * 60_000;
+let cachePaginasPrecoAlterados: { criadoEm: number; tabelaId: number; paginas: Map<number, PrecoPdv[]> } | null = null;
+function cachePaginasPreco(tabelaId: number): Map<number, PrecoPdv[]> {
+  const c = cachePaginasPrecoAlterados;
+  if (c && c.tabelaId === tabelaId && Date.now() - c.criadoEm < ALTERADOS_CACHE_PRECO_TTL_MS) return c.paginas;
+  cachePaginasPrecoAlterados = { criadoEm: Date.now(), tabelaId, paginas: new Map() };
+  return cachePaginasPrecoAlterados.paginas;
+}
+
 export const syncAlteradosPdv = inngest.createFunction(
   {
     id: "pdv-sync-alterados",
@@ -1038,7 +1051,7 @@ export const syncAlteradosPdv = inngest.createFunction(
           try {
             const achados =
               ids.length > 0 && totalPaginas > 0
-                ? (await precosPorVariacao(tabelaId, ids, totalPaginas)).precos
+                ? (await precosPorVariacao(tabelaId, ids, totalPaginas, cachePaginasPreco(tabelaId))).precos
                 : new Map<string, { preco: number; promo: number }>();
             if (achados.size) {
               await prisma.$executeRaw(Prisma.sql`
