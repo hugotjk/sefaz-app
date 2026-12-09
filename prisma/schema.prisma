@@ -503,3 +503,18 @@ model EmissaoRascunho {
 
   @@index([lojaCnpj])
 }
+
+// Registro de CADA consulta do app à API do PDV (login incluso), para o relatório de consultas
+// (scripts/relatorio-consultas-pdv.ts). O endpoint vem normalizado (ids viram {n}). Sem corpo nem senha.
+model PdvConsultaLog {
+  id        BigInt   @id @default(autoincrement())
+  em        DateTime @default(now())
+  origem    String // "servidor" (Render/Inngest) ou "computador" (script rodado local)
+  metodo    String
+  endpoint  String
+  status    Int? // null = falha de rede/timeout
+  duracaoMs Int
+  erro      String?
+
+  @@index([em])
+}
