@@ -940,12 +940,16 @@ export const syncProdutos = inngest.createFunction(
 
 // ---------------------------------------------------------------------------
 // syncAlteradosPdv — roda ao FIM de cada syncProdutos (a cada 2h, 06h–20h).
-// Substitui, no dia a dia, as varreduras "às cegas" (enriquecer variações e preços recentes):
-// o PDV muda o dataAtualizacaoPdv do produto quando cadastra/edita (inclusive preço/EAN), e o
-// syncProdutos já grava essa data. Aqui só consultamos o PDV para os produtos cuja data é
-// diferente da que guardamos na última atualização (Produto.variacoesDataPdv / precosDataPdv):
+// Substitui, no dia a dia, o varredor "às cegas" de variações: o PDV muda o dataAtualizacaoPdv do
+// produto quando cadastra/edita (tamanho novo, EAN, preço), e o syncProdutos já grava essa data.
+// Aqui só consultamos o PDV para os produtos cuja data é diferente da que guardamos na última
+// atualização de variações (Produto.variacoesDataPdv):
 //   1) variações do produto (1 chamada por produto): EAN, cor, tamanho;
-//   2) preço de todas as variações desses produtos (busca binária, cache compartilhado no lote).
+//   2) variação NOVA sem preço recebe o preço dos tamanhos irmãos que já estão no banco (o preço
+//      é lançado por referência; só copia quando todos os irmãos têm o MESMO preço).
+// NÃO busca preço na API do PDV: em 09/12/2026 a tabela de preços passou a dar HTTP 500 (timeout de
+// 30s do PDV) da página ~3000 em diante, então a busca binária não funciona. Preço alterado em
+// produto existente continua com as rotinas de preço já existentes (não piora nada).
 // A fila de pendentes sai do BANCO (não de memória): se uma execução cai, a próxima continua.
 // Produto que o PDV não responde fica pendente e é tentado de novo na rodada seguinte.
 // Sem pendentes = zero chamadas ao PDV. Sequencial (nada em paralelo) para pesar pouco na API.
@@ -969,8 +973,7 @@ export const syncAlteradosPdv = inngest.createFunction(
         SELECT id FROM "Produto"
         WHERE "dataAtualizacaoPdv" >= NOW() - (${ALTERADOS_JANELA_DIAS} * INTERVAL '1 day')
           AND inativo = false
-          AND ("variacoesDataPdv" IS DISTINCT FROM "dataAtualizacaoPdv"
-               OR "precosDataPdv" IS DISTINCT FROM "dataAtualizacaoPdv")
+          AND "variacoesDataPdv" IS DISTINCT FROM "dataAtualizacaoPdv"
         ORDER BY "dataAtualizacaoPdv" DESC
         LIMIT ${ALTERADOS_MAX_PRODUTOS_POR_EXECUCAO}
       `);
@@ -986,15 +989,9 @@ export const syncAlteradosPdv = inngest.createFunction(
 
     if (pendentes.length === 0) return { pendentes: 0 };
 
-    const tabelaId = await step.run("descobrir-tabela-varejo", descobrirTabelaVarejo);
-    const totalPaginas = await step.run("total-paginas", async () => {
-      const { paginacao } = await listarPrecos(tabelaId, { pagina: 1, tamanhoPagina: PDV_TAM_PAGINA });
-      return paginacao?.TotalPaginas ?? 0;
-    });
-
     let produtosOk = 0;
     let variacoesGravadas = 0;
-    let precosGravados = 0;
+    let precosCopiados = 0;
     let produtosComErro = 0;
 
     for (let i = 0; i < pendentes.length; i += ALTERADOS_PRODUTOS_POR_LOTE) {
@@ -1025,50 +1022,38 @@ export const syncAlteradosPdv = inngest.createFunction(
           comVariacoes.push(p);
         }
 
-        // 2) preços das variações desses produtos (cache de páginas compartilhado no lote)
-        let precosOk = false;
+        // 2) variação nova sem preço: copia o preço dos tamanhos irmãos (só se todos concordam).
         let precos = 0;
         if (comVariacoes.length > 0) {
-          const ids = (
-            await prisma.variacaoProduto.findMany({
-              where: { produtoId: { in: comVariacoes.map((p) => p.id) } },
-              select: { id: true },
-            })
-          ).map((v) => v.id);
-          try {
-            const achados =
-              ids.length > 0 && totalPaginas > 0
-                ? (await precosPorVariacao(tabelaId, ids, totalPaginas)).precos
-                : new Map<string, { preco: number; promo: number }>();
-            if (achados.size) {
-              await prisma.$executeRaw(Prisma.sql`
-                INSERT INTO "PrecoVariacao" ("variacaoId", "preco", "precoPromocional", "updatedAt")
-                SELECT v, p, q, NOW() FROM unnest(${[...achados.keys()]}::text[], ${[...achados.values()].map((x) => x.preco)}::numeric[], ${[...achados.values()].map((x) => x.promo)}::numeric[]) AS t(v, p, q)
-                ON CONFLICT ("variacaoId") DO UPDATE SET "preco" = EXCLUDED."preco", "precoPromocional" = EXCLUDED."precoPromocional", "updatedAt" = NOW()
-              `);
-            }
-            precos = achados.size;
-            precosOk = true;
-          } catch {
-            precosOk = false; // preço fica pendente; variações já foram gravadas
-          }
-          if (precosOk) {
-            for (const p of comVariacoes) {
-              await prisma.produto.update({ where: { id: p.id }, data: { precosDataPdv: new Date(p.data) } });
-            }
-          }
+          const idsProdutos = comVariacoes.map((p) => p.id);
+          precos = await prisma.$executeRaw(Prisma.sql`
+            INSERT INTO "PrecoVariacao" ("variacaoId", "preco", "precoPromocional", "updatedAt")
+            SELECT v.id, s.preco, s."precoPromocional", NOW()
+            FROM "VariacaoProduto" v
+            JOIN (
+              SELECT vv."produtoId" AS pid, MIN(pv."preco") AS preco, MIN(pv."precoPromocional") AS "precoPromocional"
+              FROM "VariacaoProduto" vv
+              JOIN "PrecoVariacao" pv ON pv."variacaoId" = vv.id
+              WHERE vv."produtoId" = ANY(${idsProdutos}::text[])
+              GROUP BY vv."produtoId"
+              HAVING COUNT(DISTINCT (pv."preco", pv."precoPromocional")) = 1
+            ) s ON s.pid = v."produtoId"
+            LEFT JOIN "PrecoVariacao" ex ON ex."variacaoId" = v.id
+            WHERE v."produtoId" = ANY(${idsProdutos}::text[]) AND ex."variacaoId" IS NULL
+            ON CONFLICT ("variacaoId") DO NOTHING
+          `);
           // EANs novos: vincula na hora os itens de nota com esse EAN/produto.
-          await vincularCadastroDeProdutos(comVariacoes.map((p) => p.id));
+          await vincularCadastroDeProdutos(idsProdutos);
         }
         return { ok: comVariacoes.length, vars, precos, erros };
       });
       produtosOk += r.ok;
       variacoesGravadas += r.vars;
-      precosGravados += r.precos;
+      precosCopiados += r.precos;
       produtosComErro += r.erros;
     }
 
-    return { pendentes: pendentes.length, produtosOk, variacoesGravadas, precosGravados, produtosComErro, totalPaginasPrecos: totalPaginas };
+    return { pendentes: pendentes.length, produtosOk, variacoesGravadas, precosCopiados, produtosComErro };
   }
 );
 
