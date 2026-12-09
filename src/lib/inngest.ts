@@ -11,6 +11,11 @@ type Events = {
   "sefaz/certificate.sync.batch": {
     data: { batchId: string; certificateIds: string[] };
   };
+  // Fim da sincronização de produtos: dispara a rotina que atualiza variações e preços SÓ dos
+  // produtos alterados (pdv-sync-alterados).
+  "pdv/produtos.sincronizados": {
+    data: Record<string, never>;
+  };
   "sefaz/certificate.uploaded": {
     data: { certificateId: string };
   };

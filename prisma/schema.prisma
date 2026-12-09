@@ -97,8 +97,14 @@ model Produto {
   // Produto inativo no PDV (campo Inativo da API). Não conta como "cadastrado" na conferência de
   // notas: o item aparece como "ativar no PDV" em vez de "cadastrar".
   inativo              Boolean  @default(false)
+  // Controle da rotina "pdv-sync-alterados": guarda o dataAtualizacaoPdv do produto no momento em que
+  // variações (EAN/cor/tamanho) e preços foram atualizados. Produto com dataAtualizacaoPdv diferente
+  // do guardado (ou null) está "pendente" e é reconsultado no PDV; os demais não são consultados.
+  variacoesDataPdv     DateTime?
+  precosDataPdv        DateTime?
 
   @@index([redeId])
+  @@index([dataAtualizacaoPdv])
   // Filtros do relatório de Movimentação Resumida (equality + SELECT DISTINCT).
   @@index([grupoNome])
   @@index([colecaoNome])
