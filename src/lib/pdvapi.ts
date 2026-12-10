@@ -8,9 +8,39 @@
  * entre execuções serverless (evita lidar com expiração em ambiente stateless).
  */
 
+import { prisma } from "@/lib/db";
+
 const BASE_URL = process.env.PDVAPI_BASE_URL; // ex: http://host:65000/pdvapi
 const USUARIO = process.env.PDVAPI_USUARIO;
 const SENHA = process.env.PDVAPI_SENHA;
+
+// Registro de cada consulta (tabela PdvConsultaLog). Nunca derruba a consulta: se o log falhar, segue.
+const ORIGEM_LOG = process.env.RENDER ? "servidor" : "computador";
+function normalizarEndpoint(path: string): string {
+  return path.replace(/\/\d+/g, "/{n}").replace(/\/[0-9a-fA-F-]{16,}/g, "/{id}");
+}
+async function registrarConsulta(
+  metodo: string,
+  path: string,
+  inicio: number,
+  status: number | null,
+  erro?: string
+) {
+  try {
+    await prisma.pdvConsultaLog.create({
+      data: {
+        origem: ORIGEM_LOG,
+        metodo,
+        endpoint: normalizarEndpoint(path),
+        status,
+        duracaoMs: Date.now() - inicio,
+        erro: erro ? erro.slice(0, 300) : null,
+      },
+    });
+  } catch {
+    /* log é auxiliar */
+  }
+}
 
 function checarConfiguracao() {
   if (!BASE_URL || !USUARIO || !SENHA) {
@@ -31,11 +61,19 @@ async function login(): Promise<string> {
   if (tokenCache && Date.now() < tokenCache.expiraEm) {
     return tokenCache.token;
   }
-  const res = await fetch(`${BASE_URL}/api/public/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ Usuario: USUARIO, Senha: SENHA }),
-  });
+  const inicioLogin = Date.now();
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}/api/public/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ Usuario: USUARIO, Senha: SENHA }),
+    });
+  } catch (e) {
+    await registrarConsulta("POST", "/api/public/login", inicioLogin, null, String(e));
+    throw e;
+  }
+  await registrarConsulta("POST", "/api/public/login", inicioLogin, res.status, res.ok ? undefined : (await res.clone().text()).slice(0, 300));
   if (!res.ok) {
     throw new Error(`Falha no login da API do PDV: HTTP ${res.status}`);
   }
@@ -63,9 +101,17 @@ async function chamarApi<T>(path: string, params?: Record<string, string | numbe
     }
   }
 
-  const res = await fetch(url.toString(), {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const inicio = Date.now();
+  let res: Response;
+  try {
+    res = await fetch(url.toString(), {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch (e) {
+    await registrarConsulta("GET", path, inicio, null, String(e));
+    throw e;
+  }
+  await registrarConsulta("GET", path, inicio, res.status, res.ok ? undefined : (await res.clone().text()).slice(0, 300));
 
   if (!res.ok) {
     const trecho = (await res.text()).slice(0, 300);
