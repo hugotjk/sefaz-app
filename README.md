@@ -61,3 +61,16 @@ npx inngest-cli dev
   retorna notas emitidas nesse mesmo ambiente.
 - O parser de CNPJ do certificado assume o padrão `RAZAO SOCIAL:CNPJ` no campo CN — é o
   padrão ICP-Brasil mais comum para e-CNPJ, mas vale validar com um certificado real.
+
+## Produtos (base compacta)
+
+A tela `/produtos` lê uma base compacta gerada no PC (exportações do DBSleek) e enviada ao Supabase Storage
+(bucket privado `base`). Não usa o Postgres do app, exceto o filtro de data "Alterado ou cadastrado em"
+(`Produto.dataAtualizacaoPdv`). Variáveis de ambiente (só no servidor):
+
+- `SUPABASE_BASE_URL` — URL do projeto Supabase (`https://xxxx.supabase.co`)
+- `SUPABASE_BASE_KEY` — chave **secret** (`sb_secret_…`) do projeto
+- `SUPABASE_BASE_BUCKET` — opcional, padrão `base`
+
+Os pedaços (`fixo.db.gz` e `mes/*.db.gz`) são baixados sob demanda para a pasta temporária do servidor e
+lidos com `better-sqlite3`. Sem as variáveis, a tela mostra o erro "Base de produtos não configurada".
