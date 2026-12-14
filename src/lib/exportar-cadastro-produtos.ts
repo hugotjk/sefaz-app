@@ -575,6 +575,32 @@ export async function gerarCadastroXlsx(
     }
   }
 
+  // Mesmo produto com descrições totalmente diferentes entre notas (ex.: New Era: "BONE 940 NY YANKEES
+  // PRETO U" numa nota e "TEAM OUTLINE 9FORTY NEYYAN BLKNOV" em outra). A descrição faz parte da chave,
+  // então saíam 2 linhas, a 2ª sem tamanho. Mesmo modelo + referência + EAN = mesmo produto: o grupo
+  // SEM tamanho identificado entra no grupo que tem o tamanho (que também fica com a descrição legível).
+  {
+    const porRef = new Map<string, string[]>();
+    for (const chave of grupos.keys()) {
+      const [m, r] = JSON.parse(chave) as [string | null, string | null, string];
+      const k = JSON.stringify([m, r]);
+      porRef.set(k, [...(porRef.get(k) ?? []), chave]);
+    }
+    for (const chaves of porRef.values()) {
+      if (chaves.length < 2) continue;
+      const comTam = chaves.filter((c) => grupos.get(c)!.some((i) => i.tam));
+      const semTam = chaves.filter((c) => grupos.get(c)!.every((i) => !i.tam));
+      for (const c of semTam) {
+        const eans = new Set(grupos.get(c)!.map((i) => i.ean).filter((e): e is string => !!e));
+        if (eans.size === 0) continue;
+        const alvo = comTam.find((a) => grupos.get(a)!.some((i) => i.ean && eans.has(i.ean)));
+        if (!alvo || !grupos.has(c)) continue;
+        grupos.get(alvo)!.push(...grupos.get(c)!);
+        grupos.delete(c);
+      }
+    }
+  }
+
   // New Balance: cada loja paga um custo; o Preço 3 vale o do custo "padrão" (o
   // mais comum entre as notas; empate = o maior). Põe esse item na frente.
   for (const [, lista] of grupos) {
