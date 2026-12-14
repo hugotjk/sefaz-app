@@ -26,16 +26,35 @@ export function corBrutaNextEleven(descricao: string | null | undefined): string
 const EXTRA_COR = /^(RELEVO|JACQUARD\w*|\w*3D|FLAMENGO)$/;
 const FEMININO: Record<string, string> = { PRETA: "PRETO", BRANCA: "BRANCO", VERMELHA: "VERMELHO", AZULA: "AZUL" };
 
-/** Chave de comparação da cor: sem acento/pontuação, sem palavras extras, feminino→masculino, tokens ordenados. */
-export function chaveCor(cor: string | null | undefined): string {
+/** Palavras (normalizadas) que formam a cor: "PRETO/VERMELHO" -> ["PRETO","VERMELHO"]. */
+export function tokensCor(cor: string | null | undefined): string[] {
   const toks = up(cor)
     .replace(/\bC\//g, " ")
     .split(/[^A-Z0-9]+/)
     .filter(Boolean)
     .filter((t) => t !== "C" && t !== "COM" && t !== "E" && !EXTRA_COR.test(t))
     .map((t) => FEMININO[t] ?? t);
-  // "OFF WHITE" e "OFFWHITE" são a mesma cor
-  return [...new Set(toks)].sort().join(""); // "OFF WHITE" e "OFFWHITE" viram a mesma chave
+  return [...new Set(toks)].sort();
+}
+
+/** Chave de comparação da cor: sem acento/pontuação, sem palavras extras, feminino→masculino, tokens ordenados. */
+export function chaveCor(cor: string | null | undefined): string {
+  return tokensCor(cor).join(""); // "OFF WHITE" e "OFFWHITE" viram a mesma chave
+}
+
+/**
+ * Produto JÁ cadastrado no PDV com cor composta ("PRETO/VERMELHO") enquanto a nota traz só uma das
+ * cores ("PRETO"): vale como cadastrado quando a referência tem UMA única cor no PDV (nenhum outro
+ * produto da referência disputa a cor) e todas as palavras da cor da nota estão na cor do PDV.
+ * O cadastro NOVO continua usando a cor da nota (corParaCadastro).
+ */
+export function corCompostaCobre(corNota: string | null | undefined, coresPdv: Iterable<string | null | undefined>): boolean {
+  const cores = [...coresPdv].filter((c): c is string => !!c && chaveCor(c) !== "");
+  const unicas = new Set(cores.map((c) => chaveCor(c)));
+  if (unicas.size !== 1) return false;
+  const nota = tokensCor(corNota);
+  const pdv = new Set(tokensCor(cores[0]));
+  return nota.length > 0 && nota.every((t) => pdv.has(t));
 }
 
 /** Chave da cor a partir da descrição da nota ("" se não achar). */

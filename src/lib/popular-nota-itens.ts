@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { parseNFeXml } from "@/lib/parse-nfe-xml";
-import { ehTexneo, chaveCor, chaveCorDaNota } from "@/lib/next-eleven";
+import { ehTexneo, chaveCor, chaveCorDaNota, corBrutaNextEleven, corCompostaCobre } from "@/lib/next-eleven";
 import {
   identificarModelo,
   identificarReferenciaFornecedor,
@@ -161,6 +161,7 @@ export async function avaliarCadastroItens(
     ),
   ];
   const refCorTexOk = new Set<string>();
+  const refCoresTex = new Map<string, string[]>(); // ref -> cores (brutas) dos produtos ativos no PDV
   if (refsTex.length) {
     const r = await prisma.$queryRaw<{ ref: string; cor: string | null }[]>(Prisma.sql`
       SELECT DISTINCT upper(trim(p."referenciaFornecedor")) AS ref, v."cor" AS cor
@@ -170,14 +171,22 @@ export async function avaliarCadastroItens(
          AND upper(trim(p."modeloNome")) = 'TEXNEO+'
          AND p."inativo" = false
     `);
-    for (const p of r) refCorTexOk.add(`${p.ref}|${chaveCor(p.cor)}`);
+    for (const p of r) {
+      refCorTexOk.add(`${p.ref}|${chaveCor(p.cor)}`);
+      refCoresTex.set(p.ref, [...(refCoresTex.get(p.ref) ?? []), p.cor ?? ""]);
+    }
   }
 
   return itens.map((i) => {
     if (i.ean && eansOk.has(i.ean)) return true;
     if (ehTexneo(i.modelo)) {
       const cor = chaveCorDaNota(i.descricao);
-      if (cor) return refCorTexOk.has(`${norm(i.referenciaFornecedor)}|${cor}`);
+      if (cor) {
+        const ref = norm(i.referenciaFornecedor);
+        if (refCorTexOk.has(`${ref}|${cor}`)) return true;
+        // cadastrado antes com cor composta (nota: PRETO / PDV: PRETO/VERMELHO) e sem outra cor na ref
+        return corCompostaCobre(corBrutaNextEleven(i.descricao), refCoresTex.get(ref) ?? []);
+      }
     }
     const mods = modelosAceitos(i);
     if (!mods.length) return false;
