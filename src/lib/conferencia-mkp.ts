@@ -97,6 +97,7 @@ export async function montarConferenciaMkp(f: FiltrosConferenciaMkp): Promise<Re
     FROM "NotaItem" i
     JOIN "Note" n ON n.id = i."noteId"
     WHERE i."temCadastro" = true
+      AND n."tipoOperacao" IS DISTINCT FROM 'Entrada' -- nota de ENTRADA (recusada) não entra na conferência de MKP
       AND i."modeloIdentificado" IS NOT NULL
       AND i."referenciaFornecedorIdentificada" IS NOT NULL
       AND i."referenciaComRegraEspecifica" = true

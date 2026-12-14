@@ -143,6 +143,7 @@ export async function gerarAlteracaoCadastroXlsx(
           JOIN unnest(${mods}::text[], ${refs}::text[]) AS c(m, r)
             ON upper(trim(i."modeloIdentificado")) = c.m AND upper(trim(i."referenciaFornecedorIdentificada")) = c.r
          WHERE i.ean ~ '^[0-9]{8,14}$'
+           AND n."tipoOperacao" IS DISTINCT FROM 'Entrada' -- nota de ENTRADA (recusada) não vale para EAN
          ORDER BY n."dataEmissao" DESC NULLS LAST`)
     : [];
 
