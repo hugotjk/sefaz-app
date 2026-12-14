@@ -131,6 +131,7 @@ export async function montarConferenciaProdutos(
         FROM "NotaItem" i
         JOIN "Note" n ON n.id = i."noteId"
         WHERE ${criterio}
+          AND n."tipoOperacao" IS DISTINCT FROM 'Entrada'
           ${filtroGte} ${filtroLte} ${filtroBanidos}
         GROUP BY 1
         ORDER BY itens DESC, emitente ASC
@@ -192,6 +193,7 @@ export async function montarConferenciaProdutos(
       FROM "NotaItem" i
       JOIN "Note" n ON n.id = i."noteId"
       WHERE i."temCadastro" = false
+        AND n."tipoOperacao" IS DISTINCT FROM 'Entrada' -- nota de ENTRADA (recusada) não entra no cadastro
         AND n."emitenteNome" IN (${Prisma.join(emitentesComRegra)})
         ${filtroEmitente} ${filtroGte} ${filtroLte} ${filtroBanidos}
     ),

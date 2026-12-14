@@ -104,6 +104,7 @@ export async function montarConferenciaSemEan(
       FROM "NotaItem" i
       JOIN "Note" n ON n.id = i."noteId"
       WHERE i."ean" ~ '^[0-9]{8,14}$'
+        AND n."tipoOperacao" IS DISTINCT FROM 'Entrada' -- nota de ENTRADA (recusada) não vale para EAN
         AND COALESCE(i."modeloIdentificado", '') <> ''
         AND COALESCE(i."referenciaFornecedorIdentificada", '') <> ''
         AND NOT EXISTS (SELECT 1 FROM "VariacaoProduto" v WHERE v."ean" = i."ean")

@@ -180,6 +180,7 @@ async function carregarItens(pares: ParProduto[]): Promise<ItemBase[]> {
       ON p.m IS NOT DISTINCT FROM i."modeloIdentificado"
      AND p.r IS NOT DISTINCT FROM i."referenciaFornecedorIdentificada"
     WHERE i."temCadastro" = false
+      AND n."tipoOperacao" IS DISTINCT FROM 'Entrada' -- nota de ENTRADA (recusada) não cadastra produto
     ORDER BY n."dataEmissao" DESC NULLS LAST, i.id
   `);
   return rows.map((r) => ({
