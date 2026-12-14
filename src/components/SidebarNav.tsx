@@ -16,6 +16,7 @@ export interface NavItem {
 // componente já sabe renderizar o flyout quando for adicionado.
 const ITENS: NavItem[] = [
   { nome: "Início", icone: "🏠", href: "/inicio" },
+  { nome: "Produtos", icone: "👕", href: "/produtos" },
   { nome: "Notas Faturadas", icone: "📄", href: "/notas" },
   { nome: "Relatórios", icone: "📊", href: "/relatorios" },
   { nome: "Documentações", icone: "🗂️", href: "/documentacoes" },
