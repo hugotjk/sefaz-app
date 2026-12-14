@@ -73,4 +73,4 @@ A tela `/produtos` lê uma base compacta gerada no PC (exportações do DBSleek)
 - `SUPABASE_BASE_BUCKET` — opcional, padrão `base`
 
 Os pedaços (`fixo.db.gz` e `mes/*.db.gz`) são baixados sob demanda para a pasta temporária do servidor e
-lidos com `better-sqlite3`. Sem as variáveis, a tela mostra o erro "Base de produtos não configurada".
+lidos com `sql.js` (SQLite em WebAssembly, sem módulo nativo). Sem as variáveis, a tela mostra o erro "Base de produtos não configurada".

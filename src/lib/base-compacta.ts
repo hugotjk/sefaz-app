@@ -7,7 +7,7 @@
  *   mes/<Tipo>_<AAAA-MM>.db.gz   movimentos de um mês (Vendas, Entradas, Transferencias, ...)
  *
  * Os pedaços são baixados sob demanda para a pasta temporária do servidor (cache; some quando o
- * Render reinicia) e abertos com better-sqlite3 em modo somente-leitura.
+ * Render reinicia) e abertos com sql.js (SQLite em WebAssembly) em memória.
  *
  * Variáveis de ambiente: SUPABASE_BASE_URL, SUPABASE_BASE_KEY (chave secreta, só no servidor),
  * SUPABASE_BASE_BUCKET (opcional, padrão "base").
@@ -18,7 +18,34 @@ import path from "path";
 import zlib from "zlib";
 import { Readable } from "stream";
 import { pipeline } from "stream/promises";
-import Database from "better-sqlite3";
+import initSqlJs from "sql.js";
+
+/**
+ * SQLite em WebAssembly (sql.js), sem módulo nativo: o better-sqlite3 deu "Segmentation fault" no Render
+ * e derrubava o servidor. O pedaço inteiro é carregado em memória (fixo ≈ 40 MB; mês de vendas até ≈ 65 MB).
+ */
+class Banco {
+  constructor(private d: any) {}
+  private exec(sql: string, args: any[]): any[] {
+    const st = this.d.prepare(sql);
+    try {
+      if (args.length) st.bind(args);
+      const out: any[] = [];
+      while (st.step()) out.push(st.getAsObject());
+      return out;
+    } finally {
+      st.free();
+    }
+  }
+  prepare(sql: string) {
+    return { all: (...a: any[]) => this.exec(sql, a), get: (...a: any[]) => this.exec(sql, a)[0] };
+  }
+  close() { try { this.d.close(); } catch { /* já fechado */ } }
+}
+let sqlPronto: Promise<any> | null = null;
+const sql = () =>
+  (sqlPronto ??= initSqlJs({ locateFile: (f: string) => path.join(process.cwd(), "node_modules", "sql.js", "dist", f) }));
+const MAX_MESES_ABERTOS = 2;
 
 export const REDES: Record<string, number> = { MULTI: 2, FLUMINENSE: 9, FUTTEBOL: 14 };
 const REDE_NOME: Record<number, string> = { 2: "MULTI", 9: "FLUMINENSE", 14: "FUTTEBOL" };
@@ -75,7 +102,7 @@ export async function catalogo(): Promise<Catalogo> {
   }
 }
 
-const abertos = new Map<string, Database.Database>();
+const abertos = new Map<string, Banco>();
 const baixando = new Map<string, Promise<string>>();
 
 function nomeLocal(p: Pedaco) {
@@ -113,17 +140,24 @@ async function garantir(p: Pedaco): Promise<string> {
   return tarefa;
 }
 
-async function abrir(p: Pedaco): Promise<Database.Database> {
+async function abrir(p: Pedaco): Promise<Banco> {
   const arq = await garantir(p);
   let db = abertos.get(arq);
-  if (!db) {
-    db = new Database(arq, { readonly: true, fileMustExist: true });
-    abertos.set(arq, db);
+  if (db) { abertos.delete(arq); abertos.set(arq, db); return db; } // renova a posição (mais recente por último)
+  const SQL = await sql();
+  db = new Banco(new SQL.Database(fs.readFileSync(arq)));
+  abertos.set(arq, db);
+  // memória do plano grátis é pequena: mantém o fixo e só os últimos meses abertos
+  const meses = [...abertos.keys()].filter((k) => k.includes("mes__"));
+  while (meses.length > MAX_MESES_ABERTOS) {
+    const velho = meses.shift()!;
+    abertos.get(velho)?.close();
+    abertos.delete(velho);
   }
   return db;
 }
 
-async function fixo(): Promise<{ db: Database.Database; cat: Catalogo }> {
+async function fixo(): Promise<{ db: Banco; cat: Catalogo }> {
   const cat = await catalogo();
   if (!cat.fixo) throw new Error("A base ainda não foi enviada (catálogo sem parte fixa).");
   return { db: await abrir(cat.fixo), cat };
