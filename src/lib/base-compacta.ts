@@ -163,6 +163,23 @@ async function fixo(): Promise<{ db: Banco; cat: Catalogo }> {
   return { db: await abrir(cat.fixo), cat };
 }
 
+// ---------------------------------------------------------------- lojas somadas
+/** Lojas que viram uma só na tela (tudo somado). Regras do Hugo (14/12/2026):
+ *  - GAVEA FLA + ADIDAS FLA → ADIDAS FLA
+ *  - FLA2 ECOMM → FLA ECOMM; ECOMM2 FLU → ECOMM FLU
+ *  - "NAOUSAR" (e "INATIVA" que vem junto) no nome: soma na loja sem isso (NOR 55 NAOUSAR → NOR 55)
+ *  - NOR FLA e NOR2 FLA continuam separadas. */
+const LOJAS_JUNTAS: Record<string, string> = {
+  "GAVEA FLA": "ADIDAS FLA",
+  "FLA2 ECOMM": "FLA ECOMM",
+  "ECOMM2 FLU": "ECOMM FLU",
+};
+export function lojaCanonica(nome: string): string {
+  let n = nome.replace(/\s+/g, " ").trim();
+  if (/\bNAOUSAR\b/.test(n)) n = n.replace(/\bNAOUSAR\b/, "").replace(/\bINATIVA\b/, "").replace(/\s+/g, " ").trim();
+  return LOJAS_JUNTAS[n] ?? n;
+}
+
 // ---------------------------------------------------------------- datas e formatos
 const diaDe = (iso: string) => Math.floor(Date.parse(iso + "T00:00:00Z") / EPOCA_MS);
 const isoDe = (dia: number) => new Date(dia * EPOCA_MS).toISOString().slice(0, 10);
@@ -319,13 +336,14 @@ export async function detalhe(redeNome: string, ref: string, per: { dias?: numbe
   if (!prod) throw new Error("Produto não encontrado na base.");
 
   const { ini, fim } = intervalo(per);
-  const lojas = new Map<number, any>();
+  const lojas = new Map<string, any>();
   const nomeLoja = new Map<number, string>(
-    (db.prepare("SELECT id, nome FROM loja").all() as { id: number; nome: string }[]).map((l) => [l.id, l.nome]),
+    (db.prepare("SELECT id, nome FROM loja").all() as { id: number; nome: string }[]).map((l) => [l.id, lojaCanonica(l.nome)]),
   );
   const linha = (id: number) => {
-    let x = lojas.get(id);
-    if (!x) lojas.set(id, (x = { lojaId: id, loja: nomeLoja.get(id) ?? String(id), estoque: 0, venda: 0, vendaValor: 0, compra: 0, transf: 0, porTamanho: {} as Record<string, number> }));
+    const nome = nomeLoja.get(id) ?? String(id);
+    let x = lojas.get(nome);
+    if (!x) lojas.set(nome, (x = { loja: nome, estoque: 0, venda: 0, vendaValor: 0, compra: 0, transf: 0, porTamanho: {} as Record<string, number> }));
     return x;
   };
 
@@ -384,13 +402,16 @@ export async function detalhe(redeNome: string, ref: string, per: { dias?: numbe
 // ---------------------------------------------------------------- linhas (ao tocar num número)
 export type TipoLinha = "venda" | "compra" | "transf";
 
-export async function linhasDetalhe(redeNome: string, ref: string, tipo: TipoLinha, lojaId: number | null, per: { dias?: number; ini?: string; fim?: string }) {
+export async function linhasDetalhe(redeNome: string, ref: string, tipo: TipoLinha, lojaNome: string | null, per: { dias?: number; ini?: string; fim?: string }) {
   const { db, cat, variacoes, ids } = await contexto(redeNome, ref);
   const { ini, fim } = intervalo(per);
   if (!ids.length) return { linhas: [] as any[] };
   const v = new Map<number, any>(variacoes.map((x) => [x.id, x]));
   const dim = (t: string) => new Map<number, string>((db.prepare(`SELECT id, nome FROM ${t}`).all() as any[]).map((r) => [r.id, r.nome]));
-  const lojas = new Map<number, string>((db.prepare("SELECT id, nome FROM loja").all() as any[]).map((r) => [r.id, r.nome]));
+  const lojas = new Map<number, string>((db.prepare("SELECT id, nome FROM loja").all() as any[]).map((r) => [r.id, lojaCanonica(r.nome)]));
+  // ids de todas as lojas somadas sob o mesmo nome
+  const lojaIds = lojaNome == null ? null : [...lojas.entries()].filter(([, n]) => n === lojaNome).map(([i]) => i);
+  if (lojaIds && !lojaIds.length) return { linhas: [] as any[] };
   const out: any[] = [];
 
   if (tipo === "venda") {
@@ -398,8 +419,8 @@ export async function linhasDetalhe(redeNome: string, ref: string, tipo: TipoLin
     for (const m of mesesDoIntervalo(cat, "venda_item", ini, fim)) {
       const mdb = await abrir(m);
       const sql = `SELECT data, loja_id AS l, CAST(boleta AS TEXT) AS boleta, variacao_id AS v, qtd, valor, desconto, vendedor_id AS vd FROM venda_item
-                    WHERE variacao_id IN (${marcas(ids.length)}) AND data BETWEEN ? AND ? ${lojaId != null ? "AND loja_id = ?" : ""} ORDER BY data DESC`;
-      for (const r of mdb.prepare(sql).all(...ids, ini, fim, ...(lojaId != null ? [lojaId] : [])) as any[])
+                    WHERE variacao_id IN (${marcas(ids.length)}) AND data BETWEEN ? AND ? ${lojaIds ? `AND loja_id IN (${marcas(lojaIds.length)})` : ""} ORDER BY data DESC`;
+      for (const r of mdb.prepare(sql).all(...ids, ini, fim, ...(lojaIds ?? [])) as any[])
         out.push({ data: isoDe(r.data), loja: lojas.get(r.l), boleta: boletaTexto(r.boleta), vendedor: vendedores.get(r.vd) ?? null, cor: v.get(r.v)?.cor, tamanho: v.get(r.v)?.tamanho, qtd: r.qtd, valor: reais(r.valor), desconto: reais(r.desconto) });
     }
   } else if (tipo === "compra") {
@@ -407,8 +428,8 @@ export async function linhasDetalhe(redeNome: string, ref: string, tipo: TipoLin
     for (const m of mesesDoIntervalo(cat, "entrada_item", ini, fim)) {
       const mdb = await abrir(m);
       const sql = `SELECT data_entrada AS data, loja_id AS l, variacao_id AS v, qtd, custo_total AS custo, nota, fornecedor_id AS f FROM entrada_item
-                    WHERE variacao_id IN (${marcas(ids.length)}) AND data_entrada BETWEEN ? AND ? ${lojaId != null ? "AND loja_id = ?" : ""} ORDER BY data DESC`;
-      for (const r of mdb.prepare(sql).all(...ids, ini, fim, ...(lojaId != null ? [lojaId] : [])) as any[])
+                    WHERE variacao_id IN (${marcas(ids.length)}) AND data_entrada BETWEEN ? AND ? ${lojaIds ? `AND loja_id IN (${marcas(lojaIds.length)})` : ""} ORDER BY data DESC`;
+      for (const r of mdb.prepare(sql).all(...ids, ini, fim, ...(lojaIds ?? [])) as any[])
         out.push({ data: isoDe(r.data), loja: lojas.get(r.l), nota: r.nota, fornecedor: fornecedores.get(r.f) ?? null, cor: v.get(r.v)?.cor, tamanho: v.get(r.v)?.tamanho, qtd: r.qtd, custo: reais(r.custo) });
     }
   } else {
@@ -416,8 +437,8 @@ export async function linhasDetalhe(redeNome: string, ref: string, tipo: TipoLin
     for (const m of mesesDoIntervalo(cat, "transferencia", ini, fim)) {
       const mdb = await abrir(m);
       const sql = `SELECT data, origem_id AS o, destino_id AS d, variacao_id AS v, qtd, motivo_id AS mo, doc FROM transferencia
-                    WHERE variacao_id IN (${marcas(ids.length)}) AND data BETWEEN ? AND ? ${lojaId != null ? "AND (origem_id = ? OR destino_id = ?)" : ""} ORDER BY data DESC`;
-      for (const r of mdb.prepare(sql).all(...ids, ini, fim, ...(lojaId != null ? [lojaId, lojaId] : [])) as any[])
+                    WHERE variacao_id IN (${marcas(ids.length)}) AND data BETWEEN ? AND ? ${lojaIds ? `AND (origem_id IN (${marcas(lojaIds.length)}) OR destino_id IN (${marcas(lojaIds.length)}))` : ""} ORDER BY data DESC`;
+      for (const r of mdb.prepare(sql).all(...ids, ini, fim, ...(lojaIds ? [...lojaIds, ...lojaIds] : [])) as any[])
         out.push({ data: isoDe(r.data), origem: lojas.get(r.o), destino: lojas.get(r.d), motivo: motivos.get(r.mo) ?? null, doc: r.doc, cor: v.get(r.v)?.cor, tamanho: v.get(r.v)?.tamanho, qtd: r.qtd });
     }
   }
