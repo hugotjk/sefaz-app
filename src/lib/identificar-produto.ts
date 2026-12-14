@@ -686,10 +686,11 @@ function referenciaFormula2(A: string, G: string, H: string, P: string, Q: strin
     //      "... FANNING 073 - BLACK/RASTA40=1"        -> 073
     //      "... FANNING 3394-GRAY/LIGHT BLUE39=1"     -> 3394
     //      "... VISION - 033-BLACK/TAN39=1"           -> 033
+    //      "... FANNING 3390-ALL BLACK38=1 39=1 ..."  -> 3390 (cor sem "/": o nome vai até a grade "38=1")
     //    Sem esse padrão, cai na regra antiga (últimos 3 caracteres antes do
     //    primeiro "-").
     const base = G.replace(/\/\d+$/, "");
-    const m = /([0-9][0-9A-Za-z]*)\s*-\s*[A-Za-z][A-Za-z ]*\//.exec(H);
+    const m = /([0-9][0-9A-Za-z]*)\s*-\s*[A-Za-z][A-Za-z ]*(?=\/|\d{2}=\d)/.exec(H);
     if (m) return base + "_" + m[1];
     return (
       G +
