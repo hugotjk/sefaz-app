@@ -9,7 +9,7 @@ const FILTROS = [
 ] as const;
 
 interface Item { chave: string; ref: string; rede: string; descricao: string; refFornecedor: string | null; fornecedor: string | null; colecao: string | null; preco: number | null; custo: number | null; estoque: number; ativo: number }
-interface LojaLinha { lojaId: number; loja: string; estoque: number; venda: number; vendaValor: number; compra: number; transf: number; porTamanho: Record<string, number> }
+interface LojaLinha { loja: string; estoque: number; venda: number; vendaValor: number; compra: number; transf: number; porTamanho: Record<string, number> }
 interface Detalhe { atualizadoEm: string | null; periodo: { ini: string; fim: string }; produto: any; tamanhos: string[]; variacoes: any[]; lojas: LojaLinha[]; totais: { estoque: number; venda: number; compra: number; transf: number } }
 
 const n0 = new Intl.NumberFormat("pt-BR");
@@ -127,7 +127,7 @@ function DetalheProduto({ item, onFechar }: { item: Item; onFechar: () => void }
   const [d, setD] = useState<Detalhe | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aba, setAba] = useState<"lojas" | "grade" | "precos">("lojas");
-  const [linhas, setLinhas] = useState<{ tipo: "venda" | "compra" | "transf"; lojaId: number | null; loja: string } | null>(null);
+  const [linhas, setLinhas] = useState<{ tipo: "venda" | "compra" | "transf"; loja: string | null; titulo: string } | null>(null);
 
   useEffect(() => {
     setD(null); setErro(null);
@@ -174,17 +174,17 @@ function DetalheProduto({ item, onFechar }: { item: Item; onFechar: () => void }
                   <th key={c} onClick={() => lojas.alternar(c, num)}>{t}{lojas.seta(c)}</th>))}
               </tr></thead><tbody>
                 {lojas.ordenadas.map((l) => (
-                  <tr key={l.lojaId}>
+                  <tr key={l.loja}>
                     <td>{l.loja}</td>
                     <td>{n0.format(l.estoque)}</td>
-                    <td>{l.venda ? <button className="pr-num" onClick={() => setLinhas({ tipo: "venda", lojaId: l.lojaId, loja: l.loja })}>{n0.format(l.venda)}</button> : 0}</td>
-                    <td>{l.compra ? <button className="pr-num" onClick={() => setLinhas({ tipo: "compra", lojaId: l.lojaId, loja: l.loja })}>{n0.format(l.compra)}</button> : 0}</td>
-                    <td>{l.transf ? <button className="pr-num" onClick={() => setLinhas({ tipo: "transf", lojaId: l.lojaId, loja: l.loja })}>{n0.format(l.transf)}</button> : 0}</td>
+                    <td>{l.venda ? <button className="pr-num" onClick={() => setLinhas({ tipo: "venda", loja: l.loja, titulo: l.loja })}>{n0.format(l.venda)}</button> : 0}</td>
+                    <td>{l.compra ? <button className="pr-num" onClick={() => setLinhas({ tipo: "compra", loja: l.loja, titulo: l.loja })}>{n0.format(l.compra)}</button> : 0}</td>
+                    <td>{l.transf ? <button className="pr-num" onClick={() => setLinhas({ tipo: "transf", loja: l.loja, titulo: l.loja })}>{n0.format(l.transf)}</button> : 0}</td>
                   </tr>))}
                 <tr><td><b>Total</b></td><td><b>{n0.format(d.totais.estoque)}</b></td>
-                  <td><button className="pr-num" onClick={() => setLinhas({ tipo: "venda", lojaId: null, loja: "Todas as lojas" })}>{n0.format(d.totais.venda)}</button></td>
-                  <td><button className="pr-num" onClick={() => setLinhas({ tipo: "compra", lojaId: null, loja: "Todas as lojas" })}>{n0.format(d.totais.compra)}</button></td>
-                  <td><button className="pr-num" onClick={() => setLinhas({ tipo: "transf", lojaId: null, loja: "Todas as lojas" })}>{n0.format(d.totais.transf)}</button></td></tr>
+                  <td><button className="pr-num" onClick={() => setLinhas({ tipo: "venda", loja: null, titulo: "Todas as lojas" })}>{n0.format(d.totais.venda)}</button></td>
+                  <td><button className="pr-num" onClick={() => setLinhas({ tipo: "compra", loja: null, titulo: "Todas as lojas" })}>{n0.format(d.totais.compra)}</button></td>
+                  <td><button className="pr-num" onClick={() => setLinhas({ tipo: "transf", loja: null, titulo: "Todas as lojas" })}>{n0.format(d.totais.transf)}</button></td></tr>
               </tbody></table></div>
             )}
 
@@ -216,20 +216,20 @@ function Grade({ d }: { d: Detalhe }) {
       <th onClick={() => porLoja.alternar("estoque", true)}>Total{porLoja.seta("estoque")}</th>
     </tr></thead><tbody>
       {porLoja.ordenadas.map((l) => (
-        <tr key={l.lojaId}><td>{l.loja}</td>{cols.map((t) => <td key={t}>{l.porTamanho[t] ? n0.format(l.porTamanho[t]) : "·"}</td>)}<td><b>{n0.format(l.estoque)}</b></td></tr>))}
+        <tr key={l.loja}><td>{l.loja}</td>{cols.map((t) => <td key={t}>{l.porTamanho[t] ? n0.format(l.porTamanho[t]) : "·"}</td>)}<td><b>{n0.format(l.estoque)}</b></td></tr>))}
     </tbody></table></div>
   );
 }
 
 const TITULO = { venda: "Vendas", compra: "Compras (entradas)", transf: "Transferências" } as const;
 
-function LinhasFolha({ item, dias, tipo, lojaId, loja, onFechar }: { item: Item; dias: number; tipo: "venda" | "compra" | "transf"; lojaId: number | null; loja: string; onFechar: () => void }) {
+function LinhasFolha({ item, dias, tipo, loja, titulo, onFechar }: { item: Item; dias: number; tipo: "venda" | "compra" | "transf"; loja: string | null; titulo: string; onFechar: () => void }) {
   const [linhas, setLinhas] = useState<any[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => {
-    pegar<{ linhas: any[] }>(`/api/produtos/linhas?rede=${encodeURIComponent(item.rede)}&ref=${encodeURIComponent(item.ref)}&tipo=${tipo}&dias=${dias}${lojaId != null ? `&lojaId=${lojaId}` : ""}`)
+    pegar<{ linhas: any[] }>(`/api/produtos/linhas?rede=${encodeURIComponent(item.rede)}&ref=${encodeURIComponent(item.ref)}&tipo=${tipo}&dias=${dias}${loja != null ? `&loja=${encodeURIComponent(loja)}` : ""}`)
       .then((r) => setLinhas(r.linhas)).catch((e) => setErro(e.message));
-  }, [item, tipo, lojaId, dias]);
+  }, [item, tipo, loja, dias]);
   const colunas: [string, string, boolean][] =
     tipo === "venda" ? [["data", "Data", false], ["loja", "Loja", false], ["boleta", "Boleta", false], ["vendedor", "Vendedor", false], ["tamanho", "Tam.", false], ["qtd", "Qtd", true], ["valor", "Valor", true]]
     : tipo === "compra" ? [["data", "Data", false], ["loja", "Loja", false], ["nota", "Nota", true], ["fornecedor", "Fornecedor", false], ["tamanho", "Tam.", false], ["qtd", "Qtd", true], ["custo", "Custo", true]]
@@ -238,7 +238,7 @@ function LinhasFolha({ item, dias, tipo, lojaId, loja, onFechar }: { item: Item;
   return (
     <div className="pr-fundo" style={{ zIndex: 70 }} onClick={(e) => { e.stopPropagation(); onFechar(); }}>
       <div className="pr-folha" onClick={(e) => e.stopPropagation()}>
-        <div className="pr-topo"><div><h2>{TITULO[tipo]} — {loja}</h2><div className="pr-sub">{item.descricao} · últimos {dias} dias</div></div>
+        <div className="pr-topo"><div><h2>{TITULO[tipo]} — {titulo}</h2><div className="pr-sub">{item.descricao} · últimos {dias} dias</div></div>
           <button className="pr-fechar" onClick={onFechar}>✕</button></div>
         {erro && <div className="pr-erro">{erro}</div>}
         {!linhas && !erro && <div className="pr-sub" style={{ marginTop: 12 }}>Carregando…</div>}

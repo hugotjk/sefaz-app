@@ -9,8 +9,8 @@ export async function GET(req: NextRequest) {
     const sp = req.nextUrl.searchParams;
     const tipo = sp.get("tipo") as TipoLinha;
     if (!["venda", "compra", "transf"].includes(tipo)) return NextResponse.json({ error: "Tipo inválido." }, { status: 400 });
-    const loja = sp.get("lojaId");
-    const r = await linhasDetalhe(sp.get("rede") ?? "", sp.get("ref") ?? "", tipo, loja ? Number(loja) : null, {
+    const loja = sp.get("loja");
+    const r = await linhasDetalhe(sp.get("rede") ?? "", sp.get("ref") ?? "", tipo, loja || null, {
       dias: sp.get("dias") ? Number(sp.get("dias")) : undefined,
       ini: sp.get("ini") ?? undefined,
       fim: sp.get("fim") ?? undefined,
