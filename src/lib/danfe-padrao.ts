@@ -123,7 +123,7 @@ export async function gerarDanfePadrao(nfe: NFeParaExibir, opts: { previa?: bool
         ] },
       { stack: [
           { text: "CONTROLE DO FISCO", style: "lbl", margin: [2, 2, 0, 0] },
-          { ...codigoBarras(nfe.chaveAcesso, 246, 38), margin: [6, 3, 0, 3] },
+          { ...codigoBarras(nfe.chaveAcesso, 225, 38), margin: [7, 3, 0, 3] },
           { text: "CHAVE DE ACESSO", style: "lbl", margin: [2, 0, 0, 0] },
           { text: chaveFmt(nfe.chaveAcesso), bold: true, fontSize: 7, alignment: "center", margin: [0, 1, 0, 3] },
           { text: "CONSULTA DE AUTENTICIDADE NO PORTAL NACIONAL DA NF-E", style: "lbl", margin: [2, 0, 0, 0] },
