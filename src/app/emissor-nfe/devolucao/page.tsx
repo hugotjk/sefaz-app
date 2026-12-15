@@ -115,7 +115,7 @@ export default function DevolucaoPage() {
         .reduce((t, it) => t + Math.round(Number(qtds[it.nItem] || 0) * Number(it.vUnCom) * 100) / 100, 0)
         .toLocaleString("pt-BR", { minimumFractionDigits: 2 });
       const ok = window.confirm(
-        `EMITIR NF-e REAL (com valor fiscal)?\n\nLoja: ${analise.loja.razaoSocial}\nSérie ${analise.loja.serie}, nº ${analise.loja.proximoNumero}\nReferente à NF ${analise.original.numero} da ${analise.original.emitente.nome}\n${selecao.length} item(ns), valor aproximado R$ ${valor}\nCase: ${caso}\n\nSó pode ser desfeita por cancelamento (normalmente até 24 h).`
+        `EMITIR NF-e REAL (com valor fiscal)?\n\nLoja: ${analise.loja.razaoSocial}\nSérie ${analise.loja.serie}, nº ${analise.loja.proximoNumero}\nReferente à NF ${analise.original.numero} da ${analise.original.emitente.nome}\n${selecao.length} item(ns), valor aproximado R$ ${valor}\nCase: ${caso.trim() || "(sem case)"}\n\nSó pode ser desfeita por cancelamento (normalmente até 24 h).`
       );
       if (!ok) return;
     }
@@ -133,7 +133,12 @@ export default function DevolucaoPage() {
     if (data.emissao?.status === "AUTORIZADA") { setRascunhoId(null); setAviso(null); }
   }
 
-  const infAuto = analise ? analise.infCplModelo.replace("{CASE}", caso) : "";
+  // Sem case: tira o trecho ".CASE: {CASE}" do texto automático (o texto continua editável).
+  const infAuto = analise
+    ? caso.trim()
+      ? analise.infCplModelo.replace("{CASE}", caso)
+      : analise.infCplModelo.replace(/\.?\s*CASE:\s*\{CASE\}/, ".")
+    : "";
   const infFinal = infCpl ?? infAuto;
   const selecao = analise
     ? analise.original.itens
@@ -141,7 +146,7 @@ export default function DevolucaoPage() {
         .filter((s) => s.qtd > 0)
     : [];
 
-  const pronto = analise && selecao.length > 0 && caso.trim() !== "" && analise.loja.serie != null;
+  const pronto = analise && selecao.length > 0 && analise.loja.serie != null; // case é opcional (outros fornecedores não têm)
 
   return (
     <div>
@@ -250,7 +255,7 @@ export default function DevolucaoPage() {
 
           <div className="card" style={{ marginBottom: 16 }}>
             <div className="field">
-              <label>Nº do case (processo aberto no site do fornecedor)</label>
+              <label>Nº do case (processo aberto no site do fornecedor) — opcional, deixe em branco se o fornecedor não tem</label>
               <input value={caso} onChange={(e) => setCaso(e.target.value.replace(/\D/g, ""))} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
             </div>
             <div className="field">
