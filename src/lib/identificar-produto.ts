@@ -961,7 +961,16 @@ function referenciaFormula3(A: string, G: string, H: string, P: string, Q: strin
   if (igual(A, "ALPAR  DO BRASIL IND.COM.LTDA"))
     return substituir(esquerda(H, localizar("-", H) - 2), "REF: ", "");
   if (igual(A, "BRANDILI TEXTIL LTDA")) return esquerda(G, 12);
-  if (igual(A, "NEW ERA BRASIL LTDA")) return G.trim().split(/\s+/)[0] ?? "";
+  if (igual(A, "NEW ERA BRASIL LTDA")) {
+    // Código da nota inteiro ("U" = tamanho único fica na referência: 60759089C002U). Produto com
+    // VÁRIOS tamanhos traz o tamanho colado no fim do código ("MBPERBON487C002ML") e a descrição
+    // termina nesse mesmo tamanho: a referência do fornecedor NÃO leva o tamanho -> MBPERBON487C002.
+    const cod = G.trim().split(/\s+/)[0] ?? "";
+    const tam = (H.trim().split(/\s+/).pop() ?? "").toUpperCase();
+    if (/^(ML|SM|XS|S|M|L|XL|XXL|PP|P|G|GG|XG|XGG)$/.test(tam) && cod.toUpperCase().endsWith(tam) && cod.length > tam.length + 4)
+      return cod.slice(0, cod.length - tam.length);
+    return cod;
+  }
   if (igual(A, "1QA+ Confeccoes Eireli (Torcida Baby)"))
     return esquerda(G, localizar(".FLA", G) - 1);
   // Camisaria CBS: tudo antes do último ponto (FLU005.02.M -> FLU005.02)
