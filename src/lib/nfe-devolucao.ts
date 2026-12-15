@@ -175,7 +175,7 @@ function dataBrasil(d: Date): { iso: string; aamm: string; ano: number } {
 export function textoInfCpl(loja: Pick<LojaEmitente, "crt">, numeroNfOriginal: string, caso: string): string {
   const base = `DEVOLUCAO REFERENTE A FALTA DE MERCADORIA NA NF ${numeroNfOriginal.padStart(9, "0")}.CASE: ${caso}`;
   return loja.crt === 1
-    ? `NF EMITIDA POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL,NÃO GERA DIREITO A CRÉDITO FISCAL DE IPI. ${base}`
+    ? `NF EMITIDA POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL, NÃO GERA DIREITO A CRÉDITO FISCAL DE IPI. ${base}`
     : base;
 }
 
