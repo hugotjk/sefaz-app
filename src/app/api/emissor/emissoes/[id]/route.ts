@@ -53,7 +53,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       if (atual.status !== "REJEITADA") return NextResponse.json({ emissao: atual });
       const emissao = await emitir({
         xmlOriginal: e.xmlOriginal, selecao: e.selecao as any, caso: e.caso, infCpl: e.infCpl,
-        contador: e.contador, ambiente: e.ambiente as 1 | 2, emissaoId: e.id,
+        contador: e.contador, transporte: (e.transporte as any) ?? null, ambiente: e.ambiente as 1 | 2, emissaoId: e.id,
       });
       return NextResponse.json({ emissao });
     }

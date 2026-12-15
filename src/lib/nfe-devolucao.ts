@@ -128,6 +128,73 @@ export interface LojaEmitente {
   uf: string | null; cep: string | null; fone: string | null;
 }
 
+/** Transporte opcional (quando a mercadoria devolvida vai ser enviada ao fornecedor). */
+export interface Transporte {
+  /** 0 remetente (CIF) | 1 destinatário (FOB) | 2 terceiros | 3 próprio remetente | 4 próprio destinatário | 9 sem frete */
+  modFrete: "0" | "1" | "2" | "3" | "4" | "9";
+  transportadora?: { cnpj: string; nome: string; ie?: string; endereco?: string; municipio?: string; uf?: string } | null;
+  volumes?: { qtd?: number; especie?: string; marca?: string; numeracao?: string; pesoBruto?: number; pesoLiquido?: number } | null;
+}
+
+const soDigitos = (s: unknown) => String(s ?? "").replace(/\D/g, "");
+const txt = (s: unknown, max: number) => String(s ?? "").trim().toUpperCase().slice(0, max);
+const num = (v: unknown) => {
+  const n = Number(String(v ?? "").replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+};
+
+/** Valida/normaliza o transporte vindo do formulário. null = sem transporte informado. Lança Error se inválido. */
+export function lerTransporte(raw: unknown): Transporte | null {
+  let o: any = raw;
+  if (typeof raw === "string") {
+    if (!raw.trim()) return null;
+    try { o = JSON.parse(raw); } catch { throw new Error("Transporte inválido."); }
+  }
+  if (!o || typeof o !== "object") return null;
+  const modFrete = String(o.modFrete ?? "9");
+  if (!["0", "1", "2", "3", "4", "9"].includes(modFrete)) throw new Error("Modalidade de frete inválida.");
+  let transportadora: Transporte["transportadora"] = null;
+  const t = o.transportadora;
+  if (t && (soDigitos(t.cnpj) || String(t.nome ?? "").trim())) {
+    const doc = soDigitos(t.cnpj);
+    if (doc.length !== 11 && doc.length !== 14) throw new Error("CNPJ/CPF da transportadora deve ter 14 (ou 11) dígitos.");
+    if (!String(t.nome ?? "").trim()) throw new Error("Informe o nome da transportadora.");
+    const uf = txt(t.uf, 2);
+    if (uf && uf.length !== 2) throw new Error("UF da transportadora inválida.");
+    transportadora = {
+      cnpj: doc, nome: txt(t.nome, 60), ie: txt(t.ie, 14) || undefined,
+      endereco: txt(t.endereco, 60) || undefined, municipio: txt(t.municipio, 60) || undefined, uf: uf || undefined,
+    };
+  }
+  let volumes: Transporte["volumes"] = null;
+  const v = o.volumes;
+  if (v) {
+    const qtd = Math.floor(num(v.qtd) ?? 0) || undefined;
+    const vol = {
+      qtd, especie: txt(v.especie, 60) || undefined, marca: txt(v.marca, 60) || undefined,
+      numeracao: txt(v.numeracao, 60) || undefined, pesoBruto: num(v.pesoBruto), pesoLiquido: num(v.pesoLiquido),
+    };
+    if (Object.values(vol).some((x) => x !== undefined)) volumes = vol;
+  }
+  if (modFrete === "9" && !transportadora && !volumes) return null;
+  return { modFrete: modFrete as Transporte["modFrete"], transportadora, volumes };
+}
+
+/** Bloco <transp>. Sem transporte informado mantém o padrão já calibrado (sem frete, volume zerado). */
+export function montarTransp(t?: Transporte | null): string {
+  if (!t) return `<transp><modFrete>9</modFrete><vol><qVol>0</qVol><pesoL>0.000</pesoL><pesoB>0.000</pesoB></vol></transp>`;
+  const tr = t.transportadora;
+  const transporta = tr
+    ? `<transporta>${tag(tr.cnpj.length === 11 ? "CPF" : "CNPJ", tr.cnpj)}${tag("xNome", tr.nome)}${tag("IE", tr.ie)}${tag("xEnder", tr.endereco)}${tag("xMun", tr.municipio)}${tag("UF", tr.uf)}</transporta>`
+    : "";
+  const v = t.volumes;
+  const vol = v
+    ? `<vol>${tag("qVol", v.qtd)}${tag("esp", v.especie)}${tag("marca", v.marca)}${tag("nVol", v.numeracao)}` +
+      `${v.pesoLiquido ? `<pesoL>${v.pesoLiquido.toFixed(3)}</pesoL>` : ""}${v.pesoBruto ? `<pesoB>${v.pesoBruto.toFixed(3)}</pesoB>` : ""}</vol>`
+    : "";
+  return `<transp><modFrete>${t.modFrete}</modFrete>${transporta}${vol}</transp>`;
+}
+
 export interface ParamsDevolucao {
   loja: LojaEmitente;
   original: NotaOriginal;
@@ -139,6 +206,7 @@ export interface ParamsDevolucao {
   ambiente?: 1 | 2;
   dataEmissao?: Date;
   cNF?: string; // 8 dígitos (padrão: aleatório)
+  transporte?: Transporte | null;
 }
 
 export interface ResultadoDevolucao {
@@ -258,7 +326,7 @@ export function montarDevolucao(p: ParamsDevolucao): ResultadoDevolucao {
     `<total><ICMSTot><vBC>${fmt2(somaBC)}</vBC><vICMS>${fmt2(somaICMS)}</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet>` +
     `<vProd>${fmt2(somaProd)}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${fmt2(somaProd)}</vNF><vTotTrib>0.00</vTotTrib></ICMSTot>${totalIbs}</total>`;
   const resto =
-    `<transp><modFrete>9</modFrete><vol><qVol>0</qVol><pesoL>0.000</pesoL><pesoB>0.000</pesoB></vol></transp>` +
+    montarTransp(p.transporte) +
     `<pag><detPag><tPag>90</tPag><vPag>0.00</vPag></detPag></pag>` +
     (p.infCpl ? `<infAdic><infCpl>${esc(p.infCpl)}</infCpl></infAdic>` : "");
 

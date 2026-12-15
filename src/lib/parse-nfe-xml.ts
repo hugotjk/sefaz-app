@@ -147,6 +147,7 @@ export interface NFeParaExibir {
     volumes: string;
     especie: string;
     marca: string;
+    numeracao: string;
     pesoBruto: string;
     pesoLiquido: string;
   };
@@ -312,6 +313,7 @@ function extrairCampos(infNFe: any, protNFe: any): NFeParaExibir {
       volumes: n(vol.qVol),
       especie: n(vol.esp),
       marca: n(vol.marca),
+      numeracao: n(vol.nVol),
       pesoBruto: n(vol.pesoB),
       pesoLiquido: n(vol.pesoL),
     },

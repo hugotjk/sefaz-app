@@ -12,6 +12,15 @@ interface Analise {
   infCplModelo: string;
   producaoLiberada?: boolean;
 }
+interface Transportadora { cnpj: string; nome: string; ie?: string | null; endereco?: string | null; municipio?: string | null; uf?: string | null }
+interface TransporteForm {
+  modFrete: string; cnpj: string; nome: string; ie: string; endereco: string; municipio: string; uf: string;
+  qtd: string; especie: string; marca: string; numeracao: string; pesoBruto: string; pesoLiquido: string;
+}
+const TRANSP_VAZIO: TransporteForm = {
+  modFrete: "0", cnpj: "", nome: "", ie: "", endereco: "", municipio: "", uf: "",
+  qtd: "", especie: "", marca: "", numeracao: "", pesoBruto: "", pesoLiquido: "",
+};
 interface Destinatario { cnpj: string; nome: string; ie: string; municipio: string; uf: string }
 interface Emissao { id: string; numero: number; serie: number; status: string; cStat: string | null; xMotivo: string | null; ambiente: number }
 
@@ -32,6 +41,30 @@ export default function DevolucaoPage() {
   const [novaSenha, setNovaSenha] = useState("");
   const [rascunhoId, setRascunhoId] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [comTransporte, setComTransporte] = useState(false);
+  const [transp, setTransp] = useState<TransporteForm>(TRANSP_VAZIO);
+  const [salvas, setSalvas] = useState<Transportadora[]>([]);
+
+  useEffect(() => {
+    fetch("/api/emissor/transportadoras").then((r) => r.json()).then((d) => setSalvas(d.transportadoras ?? [])).catch(() => {});
+  }, []);
+
+  function escolherTransportadora(cnpj: string) {
+    const t = salvas.find((x) => x.cnpj === cnpj);
+    if (!t) return;
+    setTransp((a) => ({ ...a, cnpj: t.cnpj, nome: t.nome, ie: t.ie ?? "", endereco: t.endereco ?? "", municipio: t.municipio ?? "", uf: t.uf ?? "" }));
+  }
+
+  /** JSON do transporte para o servidor ("" = sem transporte). */
+  function transporteJson(): string {
+    if (!comTransporte) return "";
+    const t = transp;
+    return JSON.stringify({
+      modFrete: t.modFrete,
+      transportadora: { cnpj: t.cnpj, nome: t.nome, ie: t.ie, endereco: t.endereco, municipio: t.municipio, uf: t.uf },
+      volumes: { qtd: t.qtd, especie: t.especie, marca: t.marca, numeracao: t.numeracao, pesoBruto: t.pesoBruto, pesoLiquido: t.pesoLiquido },
+    });
+  }
 
   // abre um rascunho salvo: /emissor-nfe/devolucao?rascunho=ID
   useEffect(() => {
@@ -47,13 +80,22 @@ export default function DevolucaoPage() {
       const q: Record<number, string> = {};
       for (const s of r.selecao as { nItem: number; qtd: number }[]) q[s.nItem] = String(s.qtd);
       setQtds(q); setCaso(r.caso ?? ""); setInfCpl(r.infCpl ?? null); setContador(!!r.contador);
+      if (r.transporte) {
+        const t = r.transporte, tr = t.transportadora ?? {}, v = t.volumes ?? {};
+        setComTransporte(true);
+        setTransp({
+          modFrete: t.modFrete ?? "0", cnpj: tr.cnpj ?? "", nome: tr.nome ?? "", ie: tr.ie ?? "", endereco: tr.endereco ?? "",
+          municipio: tr.municipio ?? "", uf: tr.uf ?? "", qtd: v.qtd ? String(v.qtd) : "", especie: v.especie ?? "", marca: v.marca ?? "",
+          numeracao: v.numeracao ?? "", pesoBruto: v.pesoBruto ? String(v.pesoBruto) : "", pesoLiquido: v.pesoLiquido ? String(v.pesoLiquido) : "",
+        });
+      }
       setRascunhoId(r.id);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function analisar(f: File) {
-    setArquivo(f); setAnalise(null); setErro(null); setQtds({}); setCaso(""); setInfCpl(null);
+    setArquivo(f); setAnalise(null); setErro(null); setQtds({}); setCaso(""); setInfCpl(null); setComTransporte(false); setTransp(TRANSP_VAZIO);
     setSemLoja(null); setEmissao(null); setAviso(null); setRascunhoId(null);
     const fd = new FormData();
     fd.set("acao", "analisar"); fd.set("xml", f);
@@ -85,7 +127,7 @@ export default function DevolucaoPage() {
     const fd = new FormData();
     fd.set("xml", arquivo); fd.set("selecao", JSON.stringify(selecao)); fd.set("caso", caso);
     fd.set("infCpl", infFinal); fd.set("personalizado", infCpl !== null ? "1" : "0");
-    fd.set("contador", contador ? "1" : "0");
+    fd.set("contador", contador ? "1" : "0"); fd.set("transporte", transporteJson());
     if (rascunhoId) fd.set("id", rascunhoId);
     const res = await fetch("/api/emissor/rascunhos", { method: "POST", body: fd });
     const data = await res.json();
@@ -100,7 +142,7 @@ export default function DevolucaoPage() {
     setCarregando(true); setErro(null);
     const fd = new FormData();
     fd.set("acao", "previa-danfe"); fd.set("xml", arquivo); fd.set("caso", caso);
-    fd.set("selecao", JSON.stringify(selecao)); fd.set("infCpl", infFinal); fd.set("contador", contador ? "1" : "0");
+    fd.set("selecao", JSON.stringify(selecao)); fd.set("infCpl", infFinal); fd.set("contador", contador ? "1" : "0"); fd.set("transporte", transporteJson());
     const res = await fetch("/api/emissor/devolucao", { method: "POST", body: fd });
     setCarregando(false);
     if (!res.ok) { setErro((await res.json()).error ?? "Erro."); return; }
@@ -123,7 +165,7 @@ export default function DevolucaoPage() {
     const fd = new FormData();
     fd.set("acao", "enviar"); fd.set("xml", arquivo); fd.set("ambiente", prod ? "1" : "2");
     fd.set("selecao", JSON.stringify(selecao)); fd.set("infCpl", infFinal); fd.set("caso", caso);
-    fd.set("contador", contador ? "1" : "0");
+    fd.set("contador", contador ? "1" : "0"); fd.set("transporte", transporteJson());
     if (rascunhoId) fd.set("rascunhoId", rascunhoId);
     const res = await fetch("/api/emissor/devolucao", { method: "POST", body: fd });
     const data = await res.json();
@@ -265,6 +307,61 @@ export default function DevolucaoPage() {
             <label style={{ fontSize: 14 }}>
               <input type="checkbox" checked={contador} onChange={(e) => setContador(e.target.checked)} /> Autorizar o escritório de contabilidade a baixar o XML (CNPJ {analise.contadorPadrao})
             </label>
+          </div>
+
+          <div className="card" style={{ marginBottom: 16 }}>
+            <label style={{ fontSize: 14 }}>
+              <input type="checkbox" checked={comTransporte} onChange={(e) => setComTransporte(e.target.checked)} /> A mercadoria será enviada ao fornecedor (informar transporte e volumes)
+            </label>
+            {comTransporte && (
+              <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 10, fontSize: 13 }}>
+                <div className="field" style={{ gridColumn: "span 3", marginBottom: 0 }}>
+                  <label>Transportadora já usada</label>
+                  <select value="" onChange={(e) => escolherTransportadora(e.target.value)} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }}>
+                    <option value="">{salvas.length ? "— escolher para preencher —" : "(nenhuma salva ainda — será salva ao emitir)"}</option>
+                    {salvas.map((t) => <option key={t.cnpj} value={t.cnpj}>{t.nome} — {t.cnpj}</option>)}
+                  </select>
+                </div>
+                <div className="field" style={{ gridColumn: "span 3", marginBottom: 0 }}>
+                  <label>Frete por conta de</label>
+                  <select value={transp.modFrete} onChange={(e) => setTransp({ ...transp, modFrete: e.target.value })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }}>
+                    <option value="0">0 - Remetente (nós pagamos)</option>
+                    <option value="1">1 - Destinatário (fornecedor paga)</option>
+                    <option value="2">2 - Terceiros</option>
+                    <option value="3">3 - Transporte próprio (remetente)</option>
+                    <option value="4">4 - Transporte próprio (destinatário)</option>
+                    <option value="9">9 - Sem frete</option>
+                  </select>
+                </div>
+                <div className="field" style={{ gridColumn: "span 2", marginBottom: 0 }}><label>CNPJ/CPF da transportadora</label>
+                  <input value={transp.cnpj} inputMode="numeric" onChange={(e) => setTransp({ ...transp, cnpj: e.target.value.replace(/\D/g, "") })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 3", marginBottom: 0 }}><label>Nome / razão social</label>
+                  <input value={transp.nome} onChange={(e) => setTransp({ ...transp, nome: e.target.value })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 1", marginBottom: 0 }}><label>IE</label>
+                  <input value={transp.ie} onChange={(e) => setTransp({ ...transp, ie: e.target.value })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 3", marginBottom: 0 }}><label>Endereço</label>
+                  <input value={transp.endereco} onChange={(e) => setTransp({ ...transp, endereco: e.target.value })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 2", marginBottom: 0 }}><label>Município</label>
+                  <input value={transp.municipio} onChange={(e) => setTransp({ ...transp, municipio: e.target.value })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 1", marginBottom: 0 }}><label>UF</label>
+                  <input value={transp.uf} maxLength={2} onChange={(e) => setTransp({ ...transp, uf: e.target.value.toUpperCase() })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 1", marginBottom: 0 }}><label>Qtd. volumes</label>
+                  <input value={transp.qtd} inputMode="numeric" onChange={(e) => setTransp({ ...transp, qtd: e.target.value.replace(/\D/g, "") })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 2", marginBottom: 0 }}><label>Espécie</label>
+                  <input value={transp.especie} placeholder="Caixa(s)" onChange={(e) => setTransp({ ...transp, especie: e.target.value })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 1", marginBottom: 0 }}><label>Marca</label>
+                  <input value={transp.marca} onChange={(e) => setTransp({ ...transp, marca: e.target.value })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 1", marginBottom: 0 }}><label>Numeração</label>
+                  <input value={transp.numeracao} onChange={(e) => setTransp({ ...transp, numeracao: e.target.value })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 1", marginBottom: 0 }}><label>Peso bruto (kg)</label>
+                  <input value={transp.pesoBruto} inputMode="decimal" onChange={(e) => setTransp({ ...transp, pesoBruto: e.target.value.replace(/[^\d.,]/g, "") })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <div className="field" style={{ gridColumn: "span 1", marginBottom: 0 }}><label>Peso líquido (kg)</label>
+                  <input value={transp.pesoLiquido} inputMode="decimal" onChange={(e) => setTransp({ ...transp, pesoLiquido: e.target.value.replace(/[^\d.,]/g, "") })} style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, width: "100%" }} /></div>
+                <p style={{ gridColumn: "span 6", fontSize: 12, color: "var(--text-dim)", margin: 0 }}>
+                  Tudo opcional. Ao emitir, a transportadora fica salva para as próximas notas.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="eb-grupo">

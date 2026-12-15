@@ -2,7 +2,8 @@ import { prisma } from "@/lib/db";
 import { decryptCertificate } from "@/lib/crypto";
 import { assinarEvento, assinarNFe } from "@/lib/nfe-assinatura";
 import { montarCancelamento } from "@/lib/nfe-evento";
-import { CNPJ_CONTADOR_PADRAO, lerNotaOriginal, montarDevolucao } from "@/lib/nfe-devolucao";
+import { Prisma } from "@prisma/client";
+import { CNPJ_CONTADOR_PADRAO, lerNotaOriginal, montarDevolucao, type Transporte } from "@/lib/nfe-devolucao";
 import {
   autorizarNFe, consultarChaveNFe, enviarEvento, montarNfeProc, montarProcEvento, statusServico,
   type Ambiente, type RetornoAutorizacao,
@@ -57,6 +58,7 @@ export interface PedidoEmissao {
   caso: string;
   infCpl: string;
   contador: boolean;
+  transporte?: Transporte | null;
   ambiente: Ambiente;
   /** reenvio: reaproveita o registro e o número */
   emissaoId?: string;
@@ -97,7 +99,14 @@ export async function emitir(p: PedidoEmissao) {
   const r = montarDevolucao({
     loja, original, selecao: p.selecao, serie: loja.serie, numero,
     infCpl: p.infCpl, contadorCnpj: p.contador ? CNPJ_CONTADOR_PADRAO : null, ambiente: p.ambiente,
+    transporte: p.transporte,
   });
+  const tr = p.transporte?.transportadora;
+  if (tr) {
+    // guarda a transportadora para reaproveitar nas próximas emissões
+    const d = { nome: tr.nome, ie: tr.ie ?? null, endereco: tr.endereco ?? null, municipio: tr.municipio ?? null, uf: tr.uf ?? null };
+    await prisma.emissorTransportadora.upsert({ where: { cnpj: tr.cnpj }, create: { cnpj: tr.cnpj, ...d }, update: d });
+  }
   const assinado = assinarNFe(r.xml, pfx, senha);
 
   const dados = {
@@ -105,6 +114,7 @@ export async function emitir(p: PedidoEmissao) {
     cStat: null, xMotivo: null, nProt: null, dhRecbto: null, xmlAutorizado: null,
     vNF: r.vNF, notaOriginalChave: original.chave, notaOriginalNumero: original.numero,
     caso: p.caso, infCpl: p.infCpl, contador: p.contador, selecao: p.selecao as any,
+    transporte: p.transporte ? (p.transporte as any) : Prisma.DbNull,
     xmlOriginal: p.xmlOriginal, xmlAssinado: assinado,
   };
   const reg = reaproveitar

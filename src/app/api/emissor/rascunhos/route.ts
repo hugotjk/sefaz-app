@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { lerNotaOriginal } from "@/lib/nfe-devolucao";
+import { Prisma } from "@prisma/client";
+import { lerNotaOriginal, lerTransporte } from "@/lib/nfe-devolucao";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,14 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Seleção inválida." }, { status: 400 });
   }
+  let transporte;
+  try {
+    transporte = lerTransporte(form.get("transporte"));
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message ?? "Transporte inválido." }, { status: 400 });
+  }
   const dados = {
+    transporte: transporte ? (transporte as any) : Prisma.DbNull,
     lojaCnpj: original.destCnpj,
     fornecedor: original.emitente.nome,
     notaOriginalNumero: original.numero,
