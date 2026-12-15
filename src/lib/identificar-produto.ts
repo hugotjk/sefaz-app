@@ -338,9 +338,11 @@ function identificarModeloRaw(
     igual(A, "FILIAL SELL IN")
   )
     return localizar("FARM", H) > 0 ? "ME LEVA FARM" : "BAW";
+  // Cidade Maravilhosa: código "7.NNNNN" (com ponto) = Foxton; sem ponto (ex.: 370252) = Me Leva Farm.
+  if (igual(A, "CIDADE MARAVILHOSA INDUSTRIA E COMERCIO DE ROUPAS SA"))
+    return G.trim().startsWith("7.") ? "Foxton" : "ME LEVA FARM";
   if (
     igual(A, "RGA IMPORTACAO EXPORTACAO E COMERCIO LTDA") ||
-    igual(A, "CIDADE MARAVILHOSA INDUSTRIA E COMERCIO DE ROUPAS SA") ||
     igual(A, "AGK DESENVOLVIMENTO DE PRODUTOS LTDA") ||
     igual(A, "PCF IMPORTACAO EXPORTACAO E COMERCIO LTD") ||
     igual(A, "PACIFIC IMP EXP E COM LTDA") ||

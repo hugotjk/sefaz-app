@@ -177,8 +177,30 @@ export async function avaliarCadastroItens(
     }
   }
 
+  // ---- Cidade Maravilhosa / Foxton: a nota traz só o código-base ("7.11337") e o PDV guarda a referência
+  // com o código da cor no fim ("7.113370024", "7.113370830"). Casa por INÍCIO da referência (+ modelo
+  // Foxton), exigindo que o que sobra seja só dígitos (a cor).
+  const ehFoxtonCM = (i: ItemParaAvaliar) =>
+    norm(i.modelo) === "FOXTON" && norm(i.emitente).startsWith("CIDADE MARAVILHOSA");
+  const refsFoxton = [
+    ...new Set(itens.filter(ehFoxtonCM).map((i) => norm(i.referenciaFornecedor)).filter(Boolean)),
+  ];
+  const foxtonOk = new Set<string>();
+  if (refsFoxton.length) {
+    const r = await prisma.$queryRaw<{ ref: string }[]>(Prisma.sql`
+      SELECT DISTINCT r.ref
+        FROM unnest(${refsFoxton}::text[]) AS r(ref)
+        JOIN "Produto" p ON upper(trim(p."referenciaFornecedor")) LIKE r.ref || '%'
+       WHERE upper(trim(p."modeloNome")) = 'FOXTON'
+         AND p."inativo" = false
+         AND substr(upper(trim(p."referenciaFornecedor")), length(r.ref) + 1) ~ '^[0-9]+$'
+    `);
+    for (const x of r) foxtonOk.add(x.ref);
+  }
+
   return itens.map((i) => {
     if (i.ean && eansOk.has(i.ean)) return true;
+    if (ehFoxtonCM(i)) return foxtonOk.has(norm(i.referenciaFornecedor));
     if (ehTexneo(i.modelo)) {
       const cor = chaveCorDaNota(i.descricao);
       if (cor) {
