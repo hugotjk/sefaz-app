@@ -241,7 +241,7 @@ export function canonicalizarTamanho(t: string | null | undefined): string {
 
 // Tamanhos plausíveis (vestuário, calçado, único). Usado só pelo fallback.
 const VOCAB_TAMANHO =
-  /^(UN|U|TU|UNICO|ÚNICO|PP|P|M|G|GG|XG|XGG|EG|EGG|XS|S|L|XL|XXL|XXXL|[234]XL|[234]XS|[234]G|[234]PP|G[123]|\d{1,2}A|\d{2}\/\d{2}|\d{2}[.,]\d|\d{1,2})$/i;
+  /^(UN|U|TU|UNICO|ÚNICO|PP|P|M|G|GG|XG|XGG|EG|EGG|ML|XS|S|L|XL|XXL|XXXL|[234]XL|[234]XS|[234]G|[234]PP|G[123]|\d{1,2}A|\d{2}\/\d{2}|\d{2}[.,]\d|\d{1,2})$/i;
 
 const tokensDe = (t: string) =>
   t.split(/[\s\-_/'".:|,]+/).filter(Boolean);
