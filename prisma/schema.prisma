@@ -487,6 +487,7 @@ model EmissaoNfe {
   cancJustificativa  String?
   cancProtocolo      String?
   xmlCancelamento    String?   @db.Text
+  transporte         Json?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -503,11 +504,24 @@ model EmissaoRascunho {
   infCpl             String?  @db.Text
   contador           Boolean  @default(true)
   selecao            Json
+  transporte         Json?
   xmlOriginal        String   @db.Text
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
   @@index([lojaCnpj])
+}
+
+// Transportadoras já usadas nas devoluções (reaproveitadas na próxima emissão). Chave = CNPJ/CPF só dígitos.
+model EmissorTransportadora {
+  cnpj      String   @id
+  nome      String
+  ie        String?
+  endereco  String?
+  municipio String?
+  uf        String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // Registro de CADA consulta do app à API do PDV (login incluso), para o relatório de consultas

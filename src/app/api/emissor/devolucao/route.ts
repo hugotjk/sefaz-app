@@ -7,6 +7,7 @@ import { emitir, PRODUCAO_LIBERADA, testarConexao } from "@/lib/emissor-envio";
 import {
   CNPJ_CONTADOR_PADRAO,
   lerNotaOriginal,
+  lerTransporte,
   montarDevolucao,
   textoInfCpl,
 } from "@/lib/nfe-devolucao";
@@ -78,6 +79,7 @@ export async function POST(req: NextRequest) {
         serie: loja.serie, numero: loja.proximoNumero,
         infCpl: String(form.get("infCpl") ?? ""),
         contadorCnpj: form.get("contador") === "1" ? CNPJ_CONTADOR_PADRAO : null,
+        transporte: lerTransporte(form.get("transporte")),
       });
       if (acao === "previa-danfe") {
         const pdf = await gerarDanfePdf(parseNFeXml(r.xml), { previa: true });
@@ -114,6 +116,7 @@ export async function POST(req: NextRequest) {
         xmlOriginal: await arquivo.text(), selecao,
         caso: String(form.get("caso") ?? ""), infCpl: String(form.get("infCpl") ?? ""),
         contador: form.get("contador") === "1", ambiente,
+        transporte: lerTransporte(form.get("transporte")),
       });
       const rid = String(form.get("rascunhoId") ?? "");
       if (rid && emissao.status === "AUTORIZADA") await prisma.emissaoRascunho.deleteMany({ where: { id: rid } });

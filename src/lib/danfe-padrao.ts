@@ -94,7 +94,7 @@ export async function gerarDanfePadrao(nfe: NFeParaExibir, opts: { previa?: bool
        { stack: [{ text: "NF-e", bold: true, alignment: "center", fontSize: 8 }, { text: `Nº ${nfe.numero}`, bold: true, alignment: "center", fontSize: 8 }, { text: `SÉRIE ${nfe.serie}`, bold: true, alignment: "center", fontSize: 8 }], rowSpan: 2 }],
       [{ columns: [{ width: 120, text: "DATA DE RECEBIMENTO", style: "lbl", margin: [0, 4, 0, 10] }, { width: "*", text: "IDENTIFICAÇÃO E ASSINATURA DO RECEBEDOR", style: "lbl", margin: [0, 4, 0, 10] }] }, {}],
     ], true),
-    { canvas: [{ type: "line", x1: 0, y1: 0, x2: 555, y2: 0, lineWidth: 0.6, dash: { length: 3 } }], margin: [0, 5, 0, 5] }
+    { canvas: [{ type: "line", x1: 0, y1: 0, x2: 565, y2: 0, lineWidth: 0.6, dash: { length: 3 } }], margin: [0, 5, 0, 5] }
   );
 
   // ---- Cabeçalho: emitente | DANFE | barras
@@ -123,9 +123,9 @@ export async function gerarDanfePadrao(nfe: NFeParaExibir, opts: { previa?: bool
         ] },
       { stack: [
           { text: "CONTROLE DO FISCO", style: "lbl", margin: [2, 2, 0, 0] },
-          { ...codigoBarras(nfe.chaveAcesso, 240, 38), margin: [8, 3, 0, 3] },
+          { ...codigoBarras(nfe.chaveAcesso, 246, 38), margin: [6, 3, 0, 3] },
           { text: "CHAVE DE ACESSO", style: "lbl", margin: [2, 0, 0, 0] },
-          { text: chaveFmt(nfe.chaveAcesso), bold: true, fontSize: 7.5, alignment: "center", margin: [0, 1, 0, 3] },
+          { text: chaveFmt(nfe.chaveAcesso), bold: true, fontSize: 7, alignment: "center", margin: [0, 1, 0, 3] },
           { text: "CONSULTA DE AUTENTICIDADE NO PORTAL NACIONAL DA NF-E", style: "lbl", margin: [2, 0, 0, 0] },
           { text: "www.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora", fontSize: 6.5, bold: true, alignment: "center", margin: [0, 1, 0, 3] },
           { text: "PROTOCOLO DE AUTORIZAÇÃO DE USO", style: "lbl", margin: [2, 0, 0, 0] },
@@ -158,7 +158,7 @@ export async function gerarDanfePadrao(nfe: NFeParaExibir, opts: { previa?: bool
     tabela(["*", 150, 30, 120], [[cel("Endereço", tr.enderco === "0" ? "" : tr.enderco), cel("Município", tr.municipio === "0" ? "" : tr.municipio), cel("UF", tr.uf === "0" ? "" : tr.uf), cel("Inscrição Estadual", tr.ie === "0" ? "" : tr.ie)]]),
     tabela(["*", "*", "*", "*", 80, 80], [[
       cel("Quantidade", tr.volumes), cel("Espécie", tr.especie === "0" ? "" : tr.especie), cel("Marca", tr.marca === "0" ? "" : tr.marca),
-      cel("Numeração", ""), cel("Peso Bruto", Number(tr.pesoBruto || 0).toFixed(2).replace(".", ",")), cel("Peso Líquido", Number(tr.pesoLiquido || 0).toFixed(2).replace(".", ",")),
+      cel("Numeração", tr.numeracao === "0" ? "" : tr.numeracao), cel("Peso Bruto", Number(tr.pesoBruto || 0).toFixed(2).replace(".", ",")), cel("Peso Líquido", Number(tr.pesoLiquido || 0).toFixed(2).replace(".", ",")),
     ]]),
   );
 
@@ -196,14 +196,14 @@ export async function gerarDanfePadrao(nfe: NFeParaExibir, opts: { previa?: bool
     { text: moeda(String(soma((i) => i.baseCalcIcms))), style: "tdr" }, { text: moeda(String(soma((i) => i.valorIcms))), style: "tdr" },
     { text: moeda(String(soma((i) => i.valorIpi))), style: "tdr" }, { text: "" }, { text: "" },
   ]);
-  const alturaEnchimento = Math.max(0, 270 - itens.length * 22);
+  const alturaEnchimento = Math.max(0, 110 - itens.length * 14);
 
   content.push(
     faixa("Dados do Produto/Serviço"),
     {
       table: {
         headerRows: 1,
-        widths: [40, "*", 34, 24, 24, 22, 24, 38, 28, 40, 34, 32, 26, 24, 24],
+        widths: [46, "*", 28, 17, 17, 14, 18, 32, 22, 30, 28, 22, 18, 18, 18],
         heights: (row: number) => (row === idxEnchimento ? alturaEnchimento : undefined),
         body: corpo,
       } as any,
@@ -215,14 +215,14 @@ export async function gerarDanfePadrao(nfe: NFeParaExibir, opts: { previa?: bool
     ]]),
     faixa("Dados Adicionais"),
     tabela(["*", 150], [[
-      { stack: [{ text: "INFORMAÇÕES COMPLEMENTARES", style: "lbl" }, { text: nfe.informacoesComplementares === "0" ? " " : nfe.informacoesComplementares, fontSize: 8, margin: [0, 2, 0, 40] }] },
+      { stack: [{ text: "INFORMAÇÕES COMPLEMENTARES", style: "lbl" }, { text: nfe.informacoesComplementares === "0" ? " " : nfe.informacoesComplementares, fontSize: 8, margin: [0, 2, 0, 24] }] },
       { stack: [{ text: "RESERVADO AO FISCO", style: "lbl" }] },
     ]]),
   );
 
   const doc: TDocumentDefinitions = {
     pageSize: "A4",
-    pageMargins: [20, 20, 20, 20],
+    pageMargins: [15, 15, 15, 15],
     ...(opts.previa
       ? { watermark: { text: "PRÉVIA - NÃO ENVIADA À SEFAZ", color: "#b45309", opacity: 0.15, bold: true, fontSize: 48 } }
       : nfe.ambiente === "2"
@@ -234,9 +234,9 @@ export async function gerarDanfePadrao(nfe: NFeParaExibir, opts: { previa?: bool
       val: { fontSize: 8, bold: false },
       faixa: { fontSize: 6, bold: true, fillColor: "#e5e5e5", margin: [0, 1, 0, 1] },
       th: { fontSize: 5.5, bold: true, alignment: "center", fillColor: "#f0f0f0" },
-      tdc: { fontSize: 6.5, alignment: "center" },
-      tdl: { fontSize: 6.5, alignment: "left" },
-      tdr: { fontSize: 6.5, alignment: "right" },
+      tdc: { fontSize: 5.5, alignment: "center" },
+      tdl: { fontSize: 5.5, alignment: "left" },
+      tdr: { fontSize: 5.5, alignment: "right" },
     },
     content,
   };
