@@ -30,6 +30,7 @@ const ALVOS = [
   "R DOIS INJETADOS LTDA.",
   "R DOIS INJETADOS NORDESTE LTDA",
   "R DOIS INJETADOS LTDA",
+  "NEW ERA BRASIL LTDA",
 ];
 
 async function main() {
