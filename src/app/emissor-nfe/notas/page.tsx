@@ -6,7 +6,15 @@ interface Emissao {
   id: string; loja: string; ambiente: number; serie: number; numero: number; chave: string; status: string;
   cStat: string | null; xMotivo: string | null; nProt: string | null; vNF: string;
   notaOriginalNumero: string; caso: string; createdAt: string;
+  fornecedor: string | null; creditoStatus: string; creditoObs: string | null; creditoAtualizadoEm: string | null;
 }
+
+const CREDITO: { v: string; rotulo: string; cor: string }[] = [
+  { v: "PENDENTE", rotulo: "A cobrar", cor: "#d97706" },
+  { v: "COBRADO", rotulo: "Cobrado", cor: "#2563eb" },
+  { v: "PAGO", rotulo: "Pago pelo fornecedor", cor: "#15803d" },
+  { v: "CONTESTADO", rotulo: "Contestado", cor: "#dc2626" },
+];
 
 const COR: Record<string, string> = {
   AUTORIZADA: "#15803d", CANCELADA: "#6b7280", REJEITADA: "#dc2626", DENEGADA: "#dc2626", INCERTA: "#d97706", ASSINADA: "#d97706",
@@ -24,6 +32,8 @@ export default function NotasEmitidasPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState<Emissao | null>(null);
   const [just, setJust] = useState("");
+  const [filtroCredito, setFiltroCredito] = useState("");
+  const [busca, setBusca] = useState("");
 
   async function carregar() {
     const res = await fetch("/api/emissor/emissoes");
@@ -45,6 +55,29 @@ export default function NotasEmitidasPage() {
     setOcupado(null);
     await carregar();
   }
+
+  async function marcarCredito(id: string, dados: { creditoStatus?: string; creditoObs?: string }) {
+    setErro(null);
+    const res = await fetch(`/api/emissor/emissoes/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados),
+    });
+    const data = await res.json();
+    if (!res.ok) { setErro(data.error ?? "Erro."); return; }
+    setLista((l) => l.map((e) => (e.id === id ? { ...e, ...data.emissao } : e)));
+  }
+
+  // Só notas autorizadas em produção entram no controle de crédito. Nada some da lista: o filtro é opcional.
+  const controlaCredito = (e: Emissao) => e.status === "AUTORIZADA" && e.ambiente === 1;
+  const resumo = CREDITO.map((c) => {
+    const ns = lista.filter((e) => controlaCredito(e) && e.creditoStatus === c.v);
+    return { ...c, n: ns.length, total: ns.reduce((a, e) => a + Number(e.vNF), 0) };
+  });
+  const termo = busca.trim().toLowerCase();
+  const visiveis = lista.filter(
+    (e) =>
+      (!filtroCredito || (controlaCredito(e) && e.creditoStatus === filtroCredito)) &&
+      (!termo || [e.fornecedor, e.loja, e.notaOriginalNumero, e.caso, String(e.numero)].some((x) => (x ?? "").toLowerCase().includes(termo)))
+  );
 
   async function excluirRascunho(id: string) {
     if (!window.confirm("Excluir este rascunho? Nenhuma nota foi emitida, então nada fiscal é afetado.")) return;
@@ -90,18 +123,29 @@ export default function NotasEmitidasPage() {
           </table>
         </div>
       )}
+      <div className="card" style={{ marginBottom: 16, fontSize: 13, display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+        <b>Crédito com fornecedores</b>
+        {resumo.map((r) => (
+          <span key={r.v} style={{ cursor: "pointer", opacity: filtroCredito && filtroCredito !== r.v ? 0.5 : 1 }}
+            onClick={() => setFiltroCredito(filtroCredito === r.v ? "" : r.v)} title="Clique para filtrar (clique de novo para limpar)">
+            <b style={{ color: r.cor }}>{r.rotulo}</b>: {r.n} nota(s) · R$ {r.total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+          </span>
+        ))}
+        <input placeholder="Buscar fornecedor, loja, NF ou case" value={busca} onChange={(e) => setBusca(e.target.value)}
+          style={{ marginLeft: "auto", padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 240 }} />
+      </div>
       <div className="card" style={{ padding: 0, overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
           <thead>
             <tr style={{ textAlign: "left", color: "var(--text-dim)", fontSize: 11 }}>
-              <th style={th}>Situação</th><th style={th}>Loja</th><th style={th}>Série-nº</th>
-              <th style={th}>Referente à NF</th><th style={th}>Valor</th><th style={th}>Data</th><th style={th}></th>
+              <th style={th}>Situação</th><th style={th}>Loja</th><th style={th}>Fornecedor</th><th style={th}>Série-nº</th>
+              <th style={th}>Referente à NF</th><th style={th}>Valor</th><th style={th}>Data</th><th style={th}>Crédito</th><th style={th}></th>
             </tr>
           </thead>
           <tbody>
-            {carregando && <tr><td style={td} colSpan={7}>Carregando...</td></tr>}
-            {!carregando && lista.length === 0 && <tr><td style={td} colSpan={7}>Nenhuma nota emitida ainda.</td></tr>}
-            {lista.map((e) => (
+            {carregando && <tr><td style={td} colSpan={9}>Carregando...</td></tr>}
+            {!carregando && lista.length === 0 && <tr><td style={td} colSpan={9}>Nenhuma nota emitida ainda.</td></tr>}
+            {visiveis.map((e) => (
               <tr key={e.id} style={{ borderTop: "1px solid var(--border)" }}>
                 <td style={td} title={`${e.cStat ?? ""} ${e.xMotivo ?? ""}`}>
                   <b style={{ color: COR[e.status] ?? "inherit" }}>{e.status === "INCERTA" ? "SEM RESPOSTA" : e.status}</b>
@@ -111,10 +155,29 @@ export default function NotasEmitidasPage() {
                   </div>
                 </td>
                 <td style={{ ...td, maxWidth: 170, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.loja}>{e.loja}</td>
+                <td style={{ ...td, maxWidth: 170, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.fornecedor ?? ""}>{e.fornecedor ?? "—"}</td>
                 <td style={{ ...td, whiteSpace: "nowrap" }}>{e.serie}-{e.numero}</td>
                 <td style={{ ...td, whiteSpace: "nowrap" }}>{e.notaOriginalNumero}<div style={{ fontSize: 10, color: "var(--text-dim)" }}>case {e.caso}</div></td>
                 <td style={{ ...td, whiteSpace: "nowrap" }}>{Number(e.vNF).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
                 <td style={{ ...td, whiteSpace: "nowrap" }}>{new Date(e.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+                <td style={{ ...td, minWidth: 150 }}>
+                  {controlaCredito(e) ? (
+                    <>
+                      <select value={e.creditoStatus} onChange={(ev) => marcarCredito(e.id, { creditoStatus: ev.target.value })}
+                        style={{ fontSize: 12, padding: "2px 4px", fontWeight: 600, color: CREDITO.find((c) => c.v === e.creditoStatus)?.cor, border: "1px solid var(--border)", borderRadius: 4 }}>
+                        {CREDITO.map((c) => <option key={c.v} value={c.v}>{c.rotulo}</option>)}
+                      </select>
+                      <input defaultValue={e.creditoObs ?? ""} placeholder="obs." maxLength={300}
+                        onBlur={(ev) => { if (ev.target.value.trim() !== (e.creditoObs ?? "")) marcarCredito(e.id, { creditoObs: ev.target.value }); }}
+                        style={{ display: "block", marginTop: 3, width: 140, fontSize: 11, padding: "1px 4px", border: "1px solid var(--border)", borderRadius: 4 }} />
+                      {e.creditoAtualizadoEm && (
+                        <div style={{ fontSize: 9, color: "var(--text-dim)" }}>
+                          {new Date(e.creditoAtualizadoEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                        </div>
+                      )}
+                    </>
+                  ) : <span style={{ color: "var(--text-dim)" }}>—</span>}
+                </td>
                 <td style={td}>
                   <div className="eb-acoes">
                     {["REJEITADA", "INCERTA"].includes(e.status) && (

@@ -62,3 +62,24 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: err?.message ?? "Erro." }, { status: 400 });
   }
 }
+
+const STATUS_CREDITO = ["PENDENTE", "COBRADO", "PAGO", "CONTESTADO"];
+
+/** Marca o andamento da cobrança do crédito ao fornecedor (não altera nada fiscal). */
+export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+  const b = await req.json().catch(() => ({}));
+  const data: { creditoStatus?: string; creditoObs?: string | null; creditoAtualizadoEm: Date } = { creditoAtualizadoEm: new Date() };
+  if (b.creditoStatus !== undefined) {
+    if (!STATUS_CREDITO.includes(b.creditoStatus)) return NextResponse.json({ error: "Status inválido." }, { status: 400 });
+    data.creditoStatus = b.creditoStatus;
+  }
+  if (b.creditoObs !== undefined) data.creditoObs = String(b.creditoObs).trim().slice(0, 300) || null;
+  try {
+    const e = await prisma.emissaoNfe.update({
+      where: { id: params.id }, data, select: { id: true, creditoStatus: true, creditoObs: true, creditoAtualizadoEm: true },
+    });
+    return NextResponse.json({ emissao: e });
+  } catch {
+    return NextResponse.json({ error: "Não encontrada." }, { status: 404 });
+  }
+}
