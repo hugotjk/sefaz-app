@@ -399,7 +399,7 @@ function identificarModeloRaw(
     ["AURA COMERCIO DE ARTIGOS DO VESTUARIO LTDA", "n1"],
     ["TOREL COMERCIO DE ARTIGOS ESPORTIVOS LTDA ME", "torel fla"],
     ["LM PRODUTOS LICENCIADOS LTDA", "Cebola"],
-    ["CAMISARIA CBS RIO FC LTDA", "Camisaria"],
+    ["CAMISARIA CBS RIO FC LTDA", "CAMISARIA FC"],
     ["TGK STARS COMERCIO DE ARTIGOS ESPORTIVOS LTDA", "Liga Retro"],
     ["BC Sartori Artigos Esportivos ME", "JC Bandeiras"],
     ["CD COMERCIO ATAC MATERIAL ESPORTIVO LTDA", "Havaianas"],
@@ -973,9 +973,10 @@ function referenciaFormula3(A: string, G: string, H: string, P: string, Q: strin
   }
   if (igual(A, "1QA+ Confeccoes Eireli (Torcida Baby)"))
     return esquerda(G, localizar(".FLA", G) - 1);
-  // Camisaria CBS: tudo antes do último ponto (FLU005.02.M -> FLU005.02)
+  // Camisaria CBS: só o que vem antes do 1º ponto — o ".01/.02..." é o tamanho (P, M, G, GG, XG),
+  // não faz parte da referência (FLU003.01 / FLU003.02.M -> FLU003).
   if (igual(A, "CAMISARIA CBS RIO FC LTDA")) {
-    const i = G.lastIndexOf(".");
+    const i = G.indexOf(".");
     return i > 0 ? G.slice(0, i) : G;
   }
   // TGK Stars (Liga Retro): 8 primeiros caracteres do código
