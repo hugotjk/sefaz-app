@@ -21,6 +21,10 @@ const TRANSP_VAZIO: TransporteForm = {
   modFrete: "0", cnpj: "", nome: "", ie: "", endereco: "", municipio: "", uf: "",
   qtd: "", especie: "", marca: "", numeracao: "", pesoBruto: "", pesoLiquido: "",
 };
+interface NotaBusca { id: string; loja: string; fornecedor: string; numero: string; serie: string; valor: number; data: string | null; xmlPendente: boolean }
+const campoBusca = (w: number): React.CSSProperties => ({
+  width: w || undefined, height: 28, fontSize: 12, padding: "0 8px", border: "1px solid #d1d5db", borderRadius: 6, background: "#fff", boxSizing: "border-box",
+});
 interface Destinatario { cnpj: string; nome: string; ie: string; municipio: string; uf: string }
 interface Emissao { id: string; numero: number; serie: number; status: string; cStat: string | null; xMotivo: string | null; ambiente: number }
 
@@ -44,6 +48,37 @@ export default function DevolucaoPage() {
   const [comTransporte, setComTransporte] = useState(false);
   const [transp, setTransp] = useState<TransporteForm>(TRANSP_VAZIO);
   const [salvas, setSalvas] = useState<Transportadora[]>([]);
+
+  const [bLoja, setBLoja] = useState("");
+  const [bForn, setBForn] = useState("");
+  const [bNum, setBNum] = useState("");
+  const [resultados, setResultados] = useState<NotaBusca[] | null>(null);
+
+  // busca ao digitar (com pequena espera para não consultar a cada tecla)
+  useEffect(() => {
+    if (!bLoja.trim() && !bForn.trim() && !bNum.trim()) { setResultados(null); return; }
+    const t = setTimeout(async () => {
+      const q = new URLSearchParams({ loja: bLoja, fornecedor: bForn, numero: bNum });
+      try {
+        const r = await fetch(`/api/emissor/notas-origem?${q}`);
+        const d = await r.json();
+        setResultados(d.notas ?? []);
+      } catch { setResultados([]); }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [bLoja, bForn, bNum]);
+
+  async function usarNota(id: string) {
+    setCarregando(true); setErro(null);
+    try {
+      const r = await fetch(`/api/emissor/notas-origem?id=${encodeURIComponent(id)}`);
+      const d = await r.json();
+      if (!r.ok) { setErro(d.error ?? "Erro ao abrir a nota."); return; }
+      const f = new File([d.xml], "nota-original.xml", { type: "application/xml" });
+      setResultados(null); setBLoja(""); setBForn(""); setBNum("");
+      await analisar(f);
+    } finally { setCarregando(false); }
+  }
 
   useEffect(() => {
     fetch("/api/emissor/transportadoras").then((r) => r.json()).then((d) => setSalvas(d.transportadoras ?? [])).catch(() => {});
@@ -192,11 +227,49 @@ export default function DevolucaoPage() {
 
   return (
     <div>
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="field" style={{ marginBottom: 0 }}>
-          <label>XML da nota fiscal original (a que você recebeu)</label>
-          <input type="file" accept=".xml" onChange={(e) => e.target.files?.[0] && analisar(e.target.files[0])} />
+      <div className="card" style={{ marginBottom: 16, padding: "10px 14px" }}>
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ fontSize: 12, color: "#6b7280" }}>Nota original:</span>
+          <input value={bLoja} onChange={(e) => setBLoja(e.target.value)} placeholder="Loja" style={campoBusca(170)} />
+          <input value={bForn} onChange={(e) => setBForn(e.target.value)} placeholder="Fornecedor" style={campoBusca(150)} />
+          <input value={bNum} onChange={(e) => setBNum(e.target.value)} placeholder="Nº NF" style={campoBusca(80)} />
+          <span style={{ fontSize: 12, color: "#6b7280", marginLeft: "auto" }}>ou</span>
+          <label style={{ ...campoBusca(0), width: "auto", cursor: "pointer", display: "inline-flex", alignItems: "center", padding: "0 10px" }}>
+            Subir XML
+            <input type="file" accept=".xml" style={{ display: "none" }} onChange={(e) => e.target.files?.[0] && analisar(e.target.files[0])} />
+          </label>
         </div>
+        {resultados && (
+          resultados.length === 0 ? (
+            <p style={{ fontSize: 12, color: "#6b7280", margin: "8px 0 0" }}>Nenhuma nota encontrada.</p>
+          ) : (
+            <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse", tableLayout: "fixed", marginTop: 8 }}>
+              <colgroup><col style={{ width: "30%" }} /><col style={{ width: "20%" }} /><col style={{ width: "12%" }} /><col style={{ width: "13%" }} /><col style={{ width: "11%" }} /><col style={{ width: "14%" }} /></colgroup>
+              <thead>
+                <tr style={{ color: "#6b7280", textAlign: "left", borderBottom: "1px solid #e5e7eb" }}>
+                  <th style={{ padding: "3px 4px", fontWeight: 400 }}>Loja</th><th style={{ fontWeight: 400 }}>Fornecedor</th><th style={{ fontWeight: 400 }}>Nº-série</th>
+                  <th style={{ fontWeight: 400 }}>Data</th><th style={{ fontWeight: 400, textAlign: "right" }}>Valor</th><th />
+                </tr>
+              </thead>
+              <tbody>
+                {resultados.map((n) => (
+                  <tr key={n.id} style={{ borderBottom: "1px solid #f3f4f6" }}>
+                    <td style={{ padding: "5px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={n.loja}>{n.loja}</td>
+                    <td style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={n.fornecedor}>{n.fornecedor}</td>
+                    <td>{n.numero}-{n.serie}</td>
+                    <td>{n.data ? new Date(n.data).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""}</td>
+                    <td style={{ textAlign: "right" }}>{n.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: "right" }}>
+                      {n.xmlPendente ? <span style={{ fontSize: 11, color: "#b45309" }}>XML pendente</span>
+                        : <button type="button" disabled={carregando} onClick={() => usarNota(n.id)} style={{ height: 22, fontSize: 11, padding: "0 10px", cursor: "pointer" }}>Usar</button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        )}
+        {resultados && resultados.length === 5 && <div style={{ fontSize: 11, color: "#6b7280", marginTop: 6 }}>Mostrando as 5 mais recentes. Digite mais para refinar.</div>}
       </div>
       {erro && !analise && <p className="status-erro">{erro}</p>}
       {aviso && !analise && <p style={{ fontSize: 13 }}>{aviso}</p>}
