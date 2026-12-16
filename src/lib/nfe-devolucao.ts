@@ -43,6 +43,8 @@ export interface ItemOriginal {
   vUnCom: string;
   orig: string;
   pICMS: string; // "12.0000"
+  /** Grupo <IBSCBS>…</IBSCBS> do item, exatamente como o fornecedor destacou (null = não destacou). */
+  ibscbs?: string | null;
 }
 
 export interface NotaOriginal {
@@ -79,6 +81,7 @@ export function lerNotaOriginal(xml: string): NotaOriginal {
   if (chave.length !== 44) throw new Error("Chave de acesso inválida no XML.");
   const e = inf.emit;
   const a = e.enderEmit;
+  const ibsPorItem = ibscbsPorItem(xml);
   const itens: ItemOriginal[] = (inf.det as any[]).map((d) => {
     const icms = Object.values(d.imposto?.ICMS ?? {})[0] as any;
     return {
@@ -94,6 +97,7 @@ export function lerNotaOriginal(xml: string): NotaOriginal {
       vUnCom: String(d.prod.vUnCom),
       orig: String(icms?.orig ?? "0"),
       pICMS: String(icms?.pICMS ?? "0"),
+      ibscbs: ibsPorItem.get(Number(d["@_nItem"])) ?? null,
     };
   });
   return {
@@ -117,6 +121,72 @@ export function lerNotaOriginal(xml: string): NotaOriginal {
     },
     itens,
   };
+}
+
+
+// ---------- IBS/CBS: repete o que o fornecedor destacou (orientação da contabilidade, dez/2026) ----------
+
+/** nItem -> bloco <IBSCBS>…</IBSCBS> original de cada <det> (sem alterar nada). */
+function ibscbsPorItem(xml: string): Map<number, string> {
+  const m = new Map<number, string>();
+  const reDet = /<det\b[^>]*\bnItem="(\d+)"[^>]*>([\s\S]*?)<\/det>/g;
+  let d: RegExpExecArray | null;
+  while ((d = reDet.exec(xml))) {
+    const b = /<IBSCBS>[\s\S]*?<\/IBSCBS>/.exec(d[2]);
+    if (b) m.set(Number(d[1]), b[0]);
+  }
+  return m;
+}
+
+/** Valores monetários (tags <vXxx>) do bloco × (qtd devolvida / qtd original). Alíquotas (<pXxx>) não mudam. */
+export function escalarIbscbs(bloco: string, ratio: number): string {
+  let out = ratio === 1
+    ? bloco
+    : bloco.replace(/<(v[A-Za-z]+)>(-?\d+(?:\.\d+)?)<\/\1>/g, (_t, nome: string, val: string) => {
+        const neg = val.startsWith("-");
+        const c = paraCentavos(neg ? val.slice(1) : val);
+        const novo = Math.floor(c * ratio + 0.5 + 1e-9);
+        return `<${nome}>${neg ? "-" : ""}${fmt2(novo)}</${nome}>`;
+      });
+  // vIBS = vIBSUF + vIBSMun (mantém a soma exata depois de arredondar)
+  const uf = /<gIBSUF>[\s\S]*?<vIBSUF>(-?[\d.]+)<\/vIBSUF>/.exec(out);
+  const mun = /<gIBSMun>[\s\S]*?<vIBSMun>(-?[\d.]+)<\/vIBSMun>/.exec(out);
+  if (uf || mun) {
+    const soma = (uf ? paraCentavos(uf[1]) : 0) + (mun ? paraCentavos(mun[1]) : 0);
+    out = out.replace(/<vIBS>-?[\d.]+<\/vIBS>/, `<vIBS>${fmt2(soma)}</vIBS>`);
+  }
+  return out;
+}
+
+interface TotaisIbs {
+  bc: number; ufDif: number; ufDevTrib: number; ufIbs: number; munDif: number; munDevTrib: number; munIbs: number;
+  ibs: number; ibsCredPres: number; ibsCredPresCond: number; cbsDif: number; cbsDevTrib: number; cbs: number;
+  cbsCredPres: number; cbsCredPresCond: number;
+}
+const totaisVazios = (): TotaisIbs => ({
+  bc: 0, ufDif: 0, ufDevTrib: 0, ufIbs: 0, munDif: 0, munDevTrib: 0, munIbs: 0, ibs: 0, ibsCredPres: 0,
+  ibsCredPresCond: 0, cbsDif: 0, cbsDevTrib: 0, cbs: 0, cbsCredPres: 0, cbsCredPresCond: 0,
+});
+/** Soma os valores do bloco (já escalado) nos totais da nota. */
+function somarIbscbs(t: TotaisIbs, bloco: string): void {
+  const v = (grupo: string, nome: string): number => {
+    const g = new RegExp(`<${grupo}>([\\s\\S]*?)</${grupo}>`).exec(bloco);
+    if (!g) return 0;
+    const x = new RegExp(`<${nome}>(-?[\\d.]+)</${nome}>`).exec(g[1]);
+    return x ? (x[1].startsWith("-") ? -paraCentavos(x[1].slice(1)) : paraCentavos(x[1])) : 0;
+  };
+  const raiz = (nome: string): number => {
+    const semGrupos = bloco.replace(/<(gIBSUF|gIBSMun|gCBS|gIBSCredPres|gCBSCredPres)>[\s\S]*?<\/\1>/g, "");
+    const x = new RegExp(`<${nome}>(-?[\\d.]+)</${nome}>`).exec(semGrupos);
+    return x ? paraCentavos(x[1]) : 0;
+  };
+  t.bc += raiz("vBC");
+  t.ufDif += v("gIBSUF", "vDif"); t.ufDevTrib += v("gIBSUF", "vDevTrib"); t.ufIbs += v("gIBSUF", "vIBSUF");
+  t.munDif += v("gIBSMun", "vDif"); t.munDevTrib += v("gIBSMun", "vDevTrib"); t.munIbs += v("gIBSMun", "vIBSMun");
+  t.ibs += raiz("vIBS");
+  t.ibsCredPres += v("gIBSCredPres", "vCredPres"); t.ibsCredPresCond += v("gIBSCredPres", "vCredPresCondSus");
+  t.cbsDif += v("gCBS", "vDif"); t.cbsDevTrib += v("gCBS", "vDevTrib"); t.cbs += v("gCBS", "vCBS");
+  t.cbsCredPres += v("gCBSCredPres", "vCredPres"); t.cbsCredPresCond += v("gCBSCredPres", "vCredPresCondSus");
 }
 
 // ---------- montagem do XML da devolução ----------
@@ -265,9 +335,14 @@ export function montarDevolucao(p: ParamsDevolucao): ResultadoDevolucao {
 
   const mesmaUf = loja.uf === o.emitente.uf;
   const cfop = mesmaUf ? "5202" : "6202";
-  const ibsCbs = loja.crt !== 1 && dt.ano >= 2026;
+  // IBS/CBS: se o fornecedor destacou, a devolução repete o mesmo (CST, cClassTrib, alíquotas, reduções/diferimentos),
+  // proporcional à quantidade devolvida — vale para o regime normal E para o Simples. Se o fornecedor NÃO destacou:
+  // regime normal mantém a alíquota de teste de 2026; Simples não informa.
+  const anoIbs = dt.ano >= 2026;
+  const tot = totaisVazios();
+  let usouIbs = false;
 
-  let somaProd = 0, somaBC = 0, somaICMS = 0, somaIBSUF = 0, somaCBS = 0, somaBCIbs = 0;
+  let somaProd = 0, somaBC = 0, somaICMS = 0;
   let dets = "";
   let n = 0;
   for (const s of p.selecao) {
@@ -287,13 +362,24 @@ export function montarDevolucao(p: ParamsDevolucao): ResultadoDevolucao {
         : `<ICMS90>${tag("orig", it.orig)}<CST>90</CST><modBC>3</modBC><vBC>${fmt2(vProd)}</vBC><pRedBC>0.00</pRedBC><pICMS>${(bp / 100).toFixed(2)}</pICMS><vICMS>${fmt2(vICMS)}</vICMS><modBCST>4</modBCST><pMVAST>0.00</pMVAST><pRedBCST>0.00</pRedBCST><vBCST>0.00</vBCST><pICMSST>18.00</pICMSST><vICMSST>0.00</vICMSST></ICMS90>`;
 
     let ibsXml = "", vItemXml = "";
-    if (ibsCbs) {
+    if (anoIbs && it.ibscbs) {
+      const bloco = escalarIbscbs(it.ibscbs, s.qtd / it.qCom);
+      const t = totaisVazios();
+      somarIbscbs(t, bloco);
+      for (const k of Object.keys(t) as (keyof TotaisIbs)[]) tot[k] += t[k];
+      ibsXml = bloco;
+      vItemXml = `<vItem>${fmt2(vProd + t.ibs + t.cbs)}</vItem>`;
+      usouIbs = true;
+    } else if (anoIbs && loja.crt !== 1) {
       const base = vProd - vICMS;
       const ibs = pct(base, ALIQ_IBS_UF_BP);
       const cbs = pct(base, ALIQ_CBS_BP);
-      somaIBSUF += ibs; somaCBS += cbs; somaBCIbs += base;
+      const t = totaisVazios();
+      t.bc = base; t.ufIbs = ibs; t.ibs = ibs; t.cbs = cbs;
+      for (const k of Object.keys(t) as (keyof TotaisIbs)[]) tot[k] += t[k];
       ibsXml = `<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib><gIBSCBS><vBC>${fmt2(base)}</vBC><gIBSUF><pIBSUF>${(ALIQ_IBS_UF_BP / 100).toFixed(2)}</pIBSUF><vIBSUF>${fmt2(ibs)}</vIBSUF></gIBSUF><gIBSMun><pIBSMun>0.00</pIBSMun><vIBSMun>0.00</vIBSMun></gIBSMun><vIBS>${fmt2(ibs)}</vIBS><gCBS><pCBS>${(ALIQ_CBS_BP / 100).toFixed(2)}</pCBS><vCBS>${fmt2(cbs)}</vCBS></gCBS></gIBSCBS></IBSCBS>`;
       vItemXml = `<vItem>${fmt2(vProd + ibs + cbs)}</vItem>`;
+      usouIbs = true;
     }
 
     dets +=
@@ -319,8 +405,8 @@ export function montarDevolucao(p: ParamsDevolucao): ResultadoDevolucao {
     `<indIEDest>1</indIEDest>${tag("IE", e.ie)}</dest>`;
   const aut = p.contadorCnpj ? `<autXML><CNPJ>${p.contadorCnpj}</CNPJ></autXML>` : "";
 
-  const totalIbs = ibsCbs
-    ? `<IBSCBSTot><vBCIBSCBS>${fmt2(somaBCIbs)}</vBCIBSCBS><gIBS><gIBSUF><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vIBSUF>${fmt2(somaIBSUF)}</vIBSUF></gIBSUF><gIBSMun><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vIBSMun>0.00</vIBSMun></gIBSMun><vIBS>${fmt2(somaIBSUF)}</vIBS><vCredPres>0.00</vCredPres><vCredPresCondSus>0.00</vCredPresCondSus></gIBS><gCBS><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vCBS>${fmt2(somaCBS)}</vCBS><vCredPres>0.00</vCredPres><vCredPresCondSus>0.00</vCredPresCondSus></gCBS></IBSCBSTot><vNFTot>${fmt2(somaProd + somaIBSUF + somaCBS)}</vNFTot>`
+  const totalIbs = usouIbs
+    ? `<IBSCBSTot><vBCIBSCBS>${fmt2(tot.bc)}</vBCIBSCBS><gIBS><gIBSUF><vDif>${fmt2(tot.ufDif)}</vDif><vDevTrib>${fmt2(tot.ufDevTrib)}</vDevTrib><vIBSUF>${fmt2(tot.ufIbs)}</vIBSUF></gIBSUF><gIBSMun><vDif>${fmt2(tot.munDif)}</vDif><vDevTrib>${fmt2(tot.munDevTrib)}</vDevTrib><vIBSMun>${fmt2(tot.munIbs)}</vIBSMun></gIBSMun><vIBS>${fmt2(tot.ibs)}</vIBS><vCredPres>${fmt2(tot.ibsCredPres)}</vCredPres><vCredPresCondSus>${fmt2(tot.ibsCredPresCond)}</vCredPresCondSus></gIBS><gCBS><vDif>${fmt2(tot.cbsDif)}</vDif><vDevTrib>${fmt2(tot.cbsDevTrib)}</vDevTrib><vCBS>${fmt2(tot.cbs)}</vCBS><vCredPres>${fmt2(tot.cbsCredPres)}</vCredPres><vCredPresCondSus>${fmt2(tot.cbsCredPresCond)}</vCredPresCondSus></gCBS></IBSCBSTot><vNFTot>${fmt2(somaProd + tot.ibs + tot.cbs)}</vNFTot>`
     : "";
   const total =
     `<total><ICMSTot><vBC>${fmt2(somaBC)}</vBC><vICMS>${fmt2(somaICMS)}</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet>` +
