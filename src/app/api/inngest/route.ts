@@ -18,6 +18,7 @@ import {
   backfillVendasHistorico,
   enriquecerVariacoes,
   reavaliarCadastroNotaItens,
+  reprocessarNotaItens,
   importarHistoricoQive,
   importarHistoricoQivePorJanela,
 } from "@/inngest/functions";
@@ -47,6 +48,7 @@ export const { GET, POST, PUT } = serve({
     backfillVendasHistorico,
     enriquecerVariacoes,
     reavaliarCadastroNotaItens,
+    reprocessarNotaItens,
     importarHistoricoQive,
     importarHistoricoQivePorJanela,
     qiveSync,

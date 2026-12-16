@@ -236,6 +236,45 @@ export default function ConferenciaProdutosPage() {
     dataInicial !== intervaloPadrao().inicio ||
     dataFinal !== intervaloPadrao().fim;
 
+  // ---- Reprocessar itens (refaz modelo/referência e "tem cadastro" com as regras atuais; roda no servidor) ----
+  const [repro, setRepro] = useState<{
+    estado: "rodando" | "concluido" | "erro";
+    total: number;
+    vistos: number;
+    atualizados: number;
+    viraramCadastro: number;
+    perderiam: number;
+    erro?: string;
+  } | null>(null);
+  const carregarRepro = useCallback(async () => {
+    try {
+      const r = await fetch("/api/relatorios/conferencia-produtos/reprocessar");
+      const j = await r.json();
+      setRepro(j.status ?? null);
+      return j.status?.estado === "rodando";
+    } catch {
+      return false;
+    }
+  }, []);
+  useEffect(() => {
+    carregarRepro();
+  }, [carregarRepro]);
+  useEffect(() => {
+    if (repro?.estado !== "rodando") return;
+    const id = setInterval(async () => {
+      const rodando = await carregarRepro();
+      if (!rodando) buscar();
+    }, 4000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repro?.estado, carregarRepro]);
+  const reprocessar = async () => {
+    if (!window.confirm("Reprocessar todos os itens de nota com as regras atuais? Roda em segundo plano (alguns minutos) e você pode fechar a página.")) return;
+    const r = await fetch("/api/relatorios/conferencia-produtos/reprocessar", { method: "POST" });
+    const j = await r.json();
+    setRepro(j.status ?? null);
+  };
+
   return (
     <div>
       <div
@@ -248,6 +287,24 @@ export default function ConferenciaProdutosPage() {
       >
         <h1 style={{ margin: 0 }}>Conferência de Produtos Sem Cadastro</h1>
         <div style={{ display: "flex", gap: 16, alignItems: "center", fontSize: 13 }}>
+          {repro && (
+            <span style={{ color: repro.estado === "erro" ? "#c0392b" : "var(--text-dim)", fontSize: 12 }}>
+              {repro.estado === "rodando" &&
+                `Reprocessando… ${repro.vistos.toLocaleString("pt-BR")} de ${repro.total.toLocaleString("pt-BR")}`}
+              {repro.estado === "concluido" &&
+                `Último reprocessamento: ${repro.atualizados.toLocaleString("pt-BR")} alterados, ${repro.viraramCadastro.toLocaleString("pt-BR")} passaram a ter cadastro`}
+              {repro.estado === "erro" && `Erro no reprocessamento: ${repro.erro ?? ""}`}
+            </span>
+          )}
+          <button
+            type="button"
+            className="btn-secundario"
+            style={{ padding: "6px 10px", fontSize: 12 }}
+            onClick={reprocessar}
+            disabled={repro?.estado === "rodando"}
+          >
+            Reprocessar agora
+          </button>
           <button
             type="button"
             className="btn-secundario"

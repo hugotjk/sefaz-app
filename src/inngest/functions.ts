@@ -9,6 +9,14 @@ import { LIMITE_TENTATIVAS_XML, DIAS_NOTA_RECENTE } from "@/lib/nota-xml-status"
 import { classificarTipoLoja } from "@/lib/classificar-tipo-loja";
 import { popularNotaItens, avaliarCadastroItens } from "@/lib/popular-nota-itens";
 import { reavaliarCadastroRecentes, vincularCadastroDeProdutos } from "@/lib/reavaliar-cadastro-recentes";
+import {
+  reprocessarLote,
+  contarItensReprocessar,
+  lerStatusReprocessar,
+  gravarStatusReprocessar,
+  type EscopoReprocessar,
+  type StatusReprocessar,
+} from "@/lib/reprocessar-itens";
 import { precosPorVariacao } from "@/lib/preco-por-variacao";
 import { REDES_ATIVAS } from "@/lib/redes-ativas";
 import { chaveProduto, idApiDoProduto } from "@/lib/produto-id";
@@ -2330,6 +2338,86 @@ export const reavaliarCadastroNotaItens = inngest.createFunction(
     }
 
     return { vistos, atualizados, terminou: fim, proximoCursor: fim ? "" : ultimoId };
+  }
+);
+
+// ---------------------------------------------------------------------------
+// reprocessarNotaItens — refaz modelo/referência do fornecedor e `temCadastro` dos NotaItem JÁ
+// gravados com as regras ATUAIS (identificar-produto.ts + avaliarCadastroItens). Substitui o
+// script manual `recalcular-fornecedores.ts`: depois de qualquer mudança de regra o app se corrige.
+//  - cron diário (04:20): escopo "pendentes" (itens ainda sem cadastro);
+//  - evento "itens/reprocessar" (botão da Conferência de Produtos): escopo "todos" por padrão.
+// Lotes de 200 (step.run); se passar de LOTES_POR_EXECUCAO, reenvia o evento com o cursor.
+// O andamento fica em SyncState "reprocessar-itens:status" (a tela mostra).
+// ---------------------------------------------------------------------------
+
+const REPROCESSAR_LOTES_POR_EXECUCAO = 60; // 60 x 200 = 12.000 itens por execução
+
+export const reprocessarNotaItens = inngest.createFunction(
+  {
+    id: "reprocessar-nota-itens",
+    concurrency: [{ limit: 1 }],
+    retries: 2,
+  },
+  [{ cron: "20 4 * * *" }, { event: "itens/reprocessar" }],
+  async ({ event, step }) => {
+    const ev = event as { name: string; data?: { escopo?: EscopoReprocessar; cursor?: string; continuacao?: boolean } };
+    const manual = ev.name === "itens/reprocessar";
+    const escopo: EscopoReprocessar = manual ? ev.data?.escopo ?? "todos" : "pendentes";
+    const continuacao = manual && !!ev.data?.continuacao;
+    let cursor = continuacao ? ev.data?.cursor ?? "" : "";
+
+    let status = await step.run("status-inicial", async () => {
+      const agora = new Date().toISOString();
+      const anterior = continuacao ? await lerStatusReprocessar() : null;
+      const s: StatusReprocessar =
+        anterior && anterior.estado === "rodando"
+          ? { ...anterior, atualizadoEm: agora }
+          : {
+              estado: "rodando",
+              escopo,
+              total: await contarItensReprocessar(escopo),
+              vistos: 0,
+              atualizados: 0,
+              viraramCadastro: 0,
+              perderiam: 0,
+              iniciadoEm: agora,
+              atualizadoEm: agora,
+            };
+      await gravarStatusReprocessar(s);
+      return s;
+    });
+
+    let fim = false;
+    try {
+      for (let lote = 0; lote < REPROCESSAR_LOTES_POR_EXECUCAO && !fim; lote++) {
+        const r = await step.run(`lote-${cursor || "ini"}`, () => reprocessarLote(escopo, cursor));
+        cursor = r.ultimoId;
+        fim = r.fim;
+        status = {
+          ...status,
+          vistos: status.vistos + r.vistos,
+          atualizados: status.atualizados + r.atualizados,
+          viraramCadastro: status.viraramCadastro + r.viraramCadastro,
+          perderiam: status.perderiam + r.perderiam,
+          atualizadoEm: new Date().toISOString(),
+        };
+        const parcial = status;
+        await step.run(`status-${cursor}`, () => gravarStatusReprocessar(parcial));
+      }
+    } catch (e) {
+      const falha: StatusReprocessar = { ...status, estado: "erro", erro: e instanceof Error ? e.message : String(e), atualizadoEm: new Date().toISOString() };
+      await step.run("status-erro", () => gravarStatusReprocessar(falha));
+      throw e;
+    }
+
+    if (!fim) {
+      await step.sendEvent("continuar", { name: "itens/reprocessar", data: { escopo, cursor, continuacao: true } });
+      return { continua: true, cursor, vistos: status.vistos };
+    }
+    const final: StatusReprocessar = { ...status, estado: "concluido", terminouEm: new Date().toISOString(), atualizadoEm: new Date().toISOString() };
+    await step.run("status-final", () => gravarStatusReprocessar(final));
+    return final;
   }
 );
 
