@@ -135,7 +135,7 @@ export default function NotasEmitidasPage() {
           style={{ marginLeft: "auto", padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 240 }} />
       </div>
       <div className="card" style={{ padding: 0, overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+        <table className="tabela-notas" style={{ width: "auto", minWidth: "100%", borderCollapse: "collapse", fontSize: 12 }}>
           <thead>
             <tr style={{ textAlign: "left", color: "var(--text-dim)", fontSize: 11 }}>
               <th style={th}>Situação</th><th style={th}>Loja</th><th style={th}>Fornecedor</th><th style={th}>Série-nº</th>
@@ -147,35 +147,31 @@ export default function NotasEmitidasPage() {
             {!carregando && lista.length === 0 && <tr><td style={td} colSpan={9}>Nenhuma nota emitida ainda.</td></tr>}
             {visiveis.map((e) => (
               <tr key={e.id} style={{ borderTop: "1px solid var(--border)" }}>
-                <td style={td} title={`${e.cStat ?? ""} ${e.xMotivo ?? ""}`}>
+                <td style={{ ...td, width: 1 }} title={`${e.cStat ?? ""} ${e.xMotivo ?? ""}`}>
                   <b style={{ color: COR[e.status] ?? "inherit" }}>{e.status === "INCERTA" ? "SEM RESPOSTA" : e.status}</b>
                   {e.ambiente === 2 && <span style={{ marginLeft: 4, fontSize: 9, background: "var(--panel-2)", padding: "0 4px", borderRadius: 3 }}>HOMOLOG.</span>}
-                  <div style={{ fontSize: 10, color: "var(--text-dim)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {e.cStat} {e.xMotivo}
-                  </div>
+                  {e.status !== "AUTORIZADA" && (
+                    <div style={{ fontSize: 10, color: "var(--text-dim)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis" }}>{e.cStat} {e.xMotivo}</div>
+                  )}
                 </td>
                 <td style={{ ...td, maxWidth: 170, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.loja}>{e.loja}</td>
                 <td style={{ ...td, maxWidth: 170, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.fornecedor ?? ""}>{e.fornecedor ?? "—"}</td>
                 <td style={{ ...td, whiteSpace: "nowrap" }}>{e.serie}-{e.numero}</td>
-                <td style={{ ...td, whiteSpace: "nowrap" }}>{e.notaOriginalNumero}<div style={{ fontSize: 10, color: "var(--text-dim)" }}>case {e.caso}</div></td>
+                <td style={{ ...td, whiteSpace: "nowrap" }}>{e.notaOriginalNumero} <span style={{ fontSize: 10, color: "var(--text-dim)" }}>case {e.caso}</span></td>
                 <td style={{ ...td, whiteSpace: "nowrap" }}>{Number(e.vNF).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
                 <td style={{ ...td, whiteSpace: "nowrap" }}>{new Date(e.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
-                <td style={{ ...td, minWidth: 150 }}>
+                <td style={td}>
                   {controlaCredito(e) ? (
-                    <>
+                    <div style={{ display: "flex", gap: 4, alignItems: "center" }}
+                      title={e.creditoAtualizadoEm ? `Atualizado em ${new Date(e.creditoAtualizadoEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : undefined}>
                       <select value={e.creditoStatus} onChange={(ev) => marcarCredito(e.id, { creditoStatus: ev.target.value })}
-                        style={{ fontSize: 12, padding: "2px 4px", fontWeight: 600, color: CREDITO.find((c) => c.v === e.creditoStatus)?.cor, border: "1px solid var(--border)", borderRadius: 4 }}>
+                        style={{ fontSize: 12, padding: "1px 2px", fontWeight: 600, color: CREDITO.find((c) => c.v === e.creditoStatus)?.cor, border: "1px solid var(--border)", borderRadius: 4 }}>
                         {CREDITO.map((c) => <option key={c.v} value={c.v}>{c.rotulo}</option>)}
                       </select>
                       <input defaultValue={e.creditoObs ?? ""} placeholder="obs." maxLength={300}
                         onBlur={(ev) => { if (ev.target.value.trim() !== (e.creditoObs ?? "")) marcarCredito(e.id, { creditoObs: ev.target.value }); }}
-                        style={{ display: "block", marginTop: 3, width: 140, fontSize: 11, padding: "1px 4px", border: "1px solid var(--border)", borderRadius: 4 }} />
-                      {e.creditoAtualizadoEm && (
-                        <div style={{ fontSize: 9, color: "var(--text-dim)" }}>
-                          {new Date(e.creditoAtualizadoEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
-                        </div>
-                      )}
-                    </>
+                        style={{ width: 150, fontSize: 11, padding: "2px 4px", border: "1px solid var(--border)", borderRadius: 4 }} />
+                    </div>
                   ) : <span style={{ color: "var(--text-dim)" }}>—</span>}
                 </td>
                 <td style={td}>

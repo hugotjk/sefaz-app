@@ -800,6 +800,9 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 .eb-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .eb-grupo .eb-sep { flex: 0 0 1px; align-self: stretch; background: var(--border); margin: 0 4px; }
 .eb-acoes { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+/* Tela Notas emitidas: tabela mais compacta (botões e linhas menores) */
+.tabela-notas .eb { height: 24px; padding: 0 8px; font-size: 12px; border-radius: 6px; }
+.tabela-notas td { white-space: nowrap; }
 
 /* ---------- Celular: menu vira gaveta, conteúdo usa a tela toda ---------- */
 .topbar-mobile, .menu-fundo { display: none; }
