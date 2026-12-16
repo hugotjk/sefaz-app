@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     if (!e.xmlAutorizado) return NextResponse.json({ error: "A nota ainda não foi autorizada." }, { status: 400 });
     const pdf = await gerarDanfePdf(parseNFeXml(e.xmlAutorizado));
     return new NextResponse(new Uint8Array(pdf), {
-      headers: { "Content-Type": "application/pdf", "Content-Disposition": contentDisposition("inline", nome("pdf")) },
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": contentDisposition(req.nextUrl.searchParams.get("ver") === "1" ? "inline" : "attachment", nome("pdf")) },
     });
   }
   if (tipo === "cancelamento") {
