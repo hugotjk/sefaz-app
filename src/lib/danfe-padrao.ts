@@ -55,6 +55,8 @@ function faixa(titulo: string): Content {
     layout: "semTopo",
   };
 }
+const br = (v: string) => (v && !isNaN(Number(v)) ? Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : v);
+
 function tabela(widths: any[], rows: any[][], primeira = false, extra: any = {}): Content {
   return { table: { widths, body: rows, ...extra }, layout: primeira ? "caixa" : "semTopo" };
 }
@@ -213,6 +215,16 @@ export async function gerarDanfePadrao(nfe: NFeParaExibir, opts: { previa?: bool
     tabela([120, 130, 150, "*"], [[
       cel("Inscrição Municipal", em.im || "ISENTO"), cel("Valor Total dos Serviços", ""), cel("Base de Cálculo do ISSQN", ""), cel("Valor do ISSQN", ""),
     ]]),
+    ...(nfe.ibscbs
+      ? [
+          faixa("IBS / CBS (Reforma Tributária)"),
+          tabela([30, 50, 70, "*", 50, "*", 50, "*"], [
+            ["Item", "CST", "cClassTrib", "Base cálculo", "IBS %", "Valor IBS", "CBS %", "Valor CBS"].map((t) => ({ text: t, style: "lbl" })),
+            ...nfe.ibscbs.itens.map((i) => [i.nItem, i.cst, i.cClassTrib, br(i.bc), br(i.pIbsUf), br(i.vIbs), br(i.pCbs), br(i.vCbs)].map((t) => ({ text: String(t), fontSize: 7 }))),
+            [{ text: "TOTAL", style: "lbl", colSpan: 3 }, {}, {}, { text: br(nfe.ibscbs.total.bc), fontSize: 7 }, {}, { text: br(nfe.ibscbs.total.ibs), fontSize: 7 }, {}, { text: br(nfe.ibscbs.total.cbs), fontSize: 7 }],
+          ] as any),
+        ]
+      : []),
     faixa("Dados Adicionais"),
     tabela(["*", 150], [[
       { stack: [{ text: "INFORMAÇÕES COMPLEMENTARES", style: "lbl" }, { text: nfe.informacoesComplementares === "0" ? " " : nfe.informacoesComplementares, fontSize: 8, margin: [0, 2, 0, 24] }] },
