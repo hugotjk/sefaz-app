@@ -177,5 +177,5 @@ export async function cancelarEmissao(id: string, xJust: string) {
 export const LISTA = {
   id: true, lojaCnpj: true, ambiente: true, serie: true, numero: true, chave: true, status: true,
   cStat: true, xMotivo: true, nProt: true, dhRecbto: true, vNF: true, notaOriginalNumero: true,
-  caso: true, createdAt: true,
+  caso: true, createdAt: true, creditoStatus: true, creditoObs: true, creditoAtualizadoEm: true,
 } as const;

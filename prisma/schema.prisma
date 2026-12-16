@@ -488,6 +488,10 @@ model EmissaoNfe {
   cancProtocolo      String?
   xmlCancelamento    String?   @db.Text
   transporte         Json?
+  // Cobrança do crédito ao fornecedor: PENDENTE | COBRADO | PAGO | CONTESTADO (só sinaliza; a nota não some da lista)
+  creditoStatus        String    @default("PENDENTE")
+  creditoObs           String?
+  creditoAtualizadoEm  DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
