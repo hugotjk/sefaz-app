@@ -174,6 +174,11 @@ export interface NFeParaExibir {
   };
 
   informacoesComplementares: string;
+  /** IBS/CBS (reforma tributária) destacados nos itens; só existe se a nota traz o grupo. */
+  ibscbs?: {
+    itens: { nItem: string; cst: string; cClassTrib: string; bc: string; pIbsUf: string; vIbs: string; pCbs: string; vCbs: string }[];
+    total: { bc: string; ibs: string; cbs: string };
+  };
   /** 1 = produção, 2 = homologação (sem valor fiscal) */
   ambiente?: string;
 }
@@ -339,6 +344,20 @@ function extrairCampos(infNFe: any, protNFe: any): NFeParaExibir {
     },
 
     informacoesComplementares: n(infAdic.infCpl),
+    ibscbs: (() => {
+      const lista = detList
+        .map((det: any) => ({ det, g: det.imposto?.IBSCBS }))
+        .filter((x: any) => x.g)
+        .map(({ det, g }: any) => ({
+          nItem: String(det["@_nItem"] ?? ""),
+          cst: n(g.CST), cClassTrib: n(g.cClassTrib),
+          bc: n(g.gIBSCBS?.vBC), pIbsUf: n(g.gIBSCBS?.gIBSUF?.pIBSUF), vIbs: n(g.gIBSCBS?.vIBS),
+          pCbs: n(g.gIBSCBS?.gCBS?.pCBS), vCbs: n(g.gIBSCBS?.gCBS?.vCBS),
+        }));
+      if (!lista.length) return undefined;
+      const t = infNFe.total?.IBSCBSTot ?? {};
+      return { itens: lista, total: { bc: n(t.vBCIBSCBS), ibs: n(t.gIBS?.vIBS), cbs: n(t.gCBS?.vCBS) } };
+    })(),
     ambiente: infNFe.ide?.tpAmb ? String(infNFe.ide.tpAmb) : undefined,
   };
 }
