@@ -22,6 +22,12 @@ const TRANSP_VAZIO: TransporteForm = {
   qtd: "", especie: "", marca: "", numeracao: "", pesoBruto: "", pesoLiquido: "",
 };
 interface NotaBusca { id: string; loja: string; fornecedor: string; numero: string; serie: string; valor: number; data: string | null; xmlPendente: boolean }
+const cabFiltro: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 5 };
+// campo de filtro no cabeçalho: começa pequeno e cresce conforme o texto digitado
+const campoCab = (v: string): React.CSSProperties => ({
+  width: `${Math.max(3, v.length + 2)}ch`, height: 20, fontSize: 11, padding: "0 4px", fontWeight: 400,
+  border: "1px solid var(--border)", borderRadius: 4, background: "#fff", boxSizing: "content-box", minWidth: "3ch",
+});
 const campoBusca = (w: number): React.CSSProperties => ({
   width: w || undefined, height: 28, fontSize: 12, padding: "0 8px", border: "1px solid #d1d5db", borderRadius: 6, background: "#fff", boxSizing: "border-box",
 });
@@ -49,6 +55,9 @@ export default function DevolucaoPage() {
   const [transp, setTransp] = useState<TransporteForm>(TRANSP_VAZIO);
   const [salvas, setSalvas] = useState<Transportadora[]>([]);
 
+  const [fProd, setFProd] = useState("");
+  const [fEan, setFEan] = useState("");
+  const [fTam, setFTam] = useState("");
   const [bLoja, setBLoja] = useState("");
   const [bForn, setBForn] = useState("");
   const [bNum, setBNum] = useState("");
@@ -223,6 +232,22 @@ export default function DevolucaoPage() {
         .filter((s) => s.qtd > 0)
     : [];
 
+  const norm = (x: string) => x.toLowerCase().trim();
+  const itensVisiveis = analise
+    ? analise.original.itens.filter(
+        (it) =>
+          (!fProd.trim() || norm(`${it.xProd} ${it.cProd}`).includes(norm(fProd))) &&
+          (!fEan.trim() || it.ean.includes(fEan.trim())) &&
+          (!fTam.trim() || norm(it.tamanho ?? "").includes(norm(fTam)))
+      )
+    : [];
+  const filtrando = !!(fProd.trim() || fEan.trim() || fTam.trim());
+  // total considera TODAS as linhas com quantidade, inclusive as ocultas pelo filtro
+  const totalPecas = selecao.reduce((t, s) => t + s.qtd, 0);
+  const totalValor = analise
+    ? analise.original.itens.reduce((t, it) => t + Math.round(Number(qtds[it.nItem] || 0) * Number(it.vUnCom) * 100) / 100, 0)
+    : 0;
+
   const pronto = analise && selecao.length > 0 && analise.loja.serie != null; // case é opcional (outros fornecedores não têm)
 
   return (
@@ -332,7 +357,9 @@ export default function DevolucaoPage() {
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead>
                 <tr style={{ textAlign: "left", color: "var(--text-dim)", fontSize: 11 }}>
-                  <th style={th}>Produto</th><th style={th}>EAN</th><th style={th}>Tam.</th>
+                  <th style={th}><span style={cabFiltro}>Produto<input value={fProd} onChange={(e) => setFProd(e.target.value)} aria-label="Filtrar produto ou referência" style={campoCab(fProd)} /></span></th>
+                  <th style={th}><span style={cabFiltro}>EAN<input value={fEan} onChange={(e) => setFEan(e.target.value)} aria-label="Filtrar EAN" style={campoCab(fEan)} /></span></th>
+                  <th style={th}><span style={cabFiltro}>Tam.<input value={fTam} onChange={(e) => setFTam(e.target.value)} aria-label="Filtrar tamanho" style={campoCab(fTam)} /></span></th>
                   <th style={{ ...th, textAlign: "right" }}>Qtd</th>
                   <th style={{ ...th, textAlign: "right" }}>Unit.</th>
                   <th style={{ ...th, textAlign: "right" }}>ICMS</th>
@@ -340,7 +367,7 @@ export default function DevolucaoPage() {
                 </tr>
               </thead>
               <tbody>
-                {analise.original.itens.map((it) => (
+                {itensVisiveis.map((it) => (
                   <tr key={it.nItem} style={{ borderTop: "1px solid var(--border)" }}>
                     <td style={{ ...td, whiteSpace: "nowrap" }}>
                       {it.xProd} <span style={{ color: "var(--text-dim)", fontSize: 11 }}>{it.cProd}</span>
@@ -364,7 +391,27 @@ export default function DevolucaoPage() {
                     </td>
                   </tr>
                 ))}
+                {itensVisiveis.length === 0 && (
+                  <tr><td colSpan={7} style={{ ...td, color: "var(--text-dim)" }}>Nenhum item com esse filtro.</td></tr>
+                )}
               </tbody>
+              <tfoot>
+                <tr style={{ borderTop: "2px solid var(--border)", fontWeight: 600 }}>
+                  <td style={td} colSpan={3}>
+                    Total a devolver
+                    {filtrando && (
+                      <span style={{ fontWeight: 400, color: "var(--text-dim)", marginLeft: 8 }}>
+                        (mostrando {itensVisiveis.length} de {analise.original.itens.length} linhas — o total inclui as linhas ocultas){" "}
+                        <button type="button" className="eb" style={{ height: 22, padding: "0 8px", fontSize: 11 }}
+                          onClick={() => { setFProd(""); setFEan(""); setFTam(""); }}>limpar filtros</button>
+                      </span>
+                    )}
+                  </td>
+                  <td style={{ ...td, textAlign: "right" }}>{totalPecas}</td>
+                  <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }} colSpan={2}>R$ {totalValor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td style={td}>{selecao.length} linha(s)</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
 
