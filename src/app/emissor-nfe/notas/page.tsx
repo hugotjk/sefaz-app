@@ -179,15 +179,18 @@ export default function NotasEmitidasPage() {
                     {["REJEITADA", "INCERTA"].includes(e.status) && (
                       <button className="eb eb-primario" disabled={ocupado === e.id} onClick={() => acao(e.id, "reenviar")}>Reenviar</button>
                     )}
-                    {["INCERTA", "ASSINADA", "AUTORIZADA", "CANCELADA"].includes(e.status) && (
-                      <button className="eb" disabled={ocupado === e.id} onClick={() => acao(e.id, "consultar")}>Consultar</button>
+                    {e.status === "AUTORIZADA" && (
+                      <>
+                        <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=danfe&ver=1`} target="_blank" rel="noreferrer">Ver</a>
+                        <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=danfe`}>PDF</a>
+                      </>
                     )}
                     <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=xml`}>XML</a>
-                    {e.status === "AUTORIZADA" && (
-                      <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=danfe`}>DANFE</a>
-                    )}
                     {e.status === "CANCELADA" && (
                       <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=cancelamento`}>XML canc.</a>
+                    )}
+                    {["INCERTA", "ASSINADA", "AUTORIZADA", "CANCELADA"].includes(e.status) && (
+                      <button className="eb" disabled={ocupado === e.id} onClick={() => acao(e.id, "consultar")}>Consultar</button>
                     )}
                     {e.status === "AUTORIZADA" && (
                       <button className="eb eb-perigo" disabled={ocupado === e.id}
