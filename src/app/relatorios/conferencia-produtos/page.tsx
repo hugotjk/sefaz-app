@@ -244,6 +244,7 @@ export default function ConferenciaProdutosPage() {
     atualizados: number;
     viraramCadastro: number;
     perderiam: number;
+    atualizadoEm?: string;
     erro?: string;
   } | null>(null);
   const carregarRepro = useCallback(async () => {
@@ -268,6 +269,9 @@ export default function ConferenciaProdutosPage() {
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repro?.estado, carregarRepro]);
+  // "rodando" sem andamento há mais de 15 min = travado (ex.: função ainda não registrada no Inngest): libera tentar de novo.
+  const reproTravado =
+    repro?.estado === "rodando" && !!repro.atualizadoEm && Date.now() - new Date(repro.atualizadoEm).getTime() > 15 * 60 * 1000;
   const reprocessar = async () => {
     if (!window.confirm("Reprocessar todos os itens de nota com as regras atuais? Roda em segundo plano (alguns minutos) e você pode fechar a página.")) return;
     const r = await fetch("/api/relatorios/conferencia-produtos/reprocessar", { method: "POST" });
@@ -301,9 +305,9 @@ export default function ConferenciaProdutosPage() {
             className="btn-secundario"
             style={{ padding: "6px 10px", fontSize: 12 }}
             onClick={reprocessar}
-            disabled={repro?.estado === "rodando"}
+            disabled={repro?.estado === "rodando" && !reproTravado}
           >
-            Reprocessar agora
+            {reproTravado ? "Reprocessar de novo (travou)" : "Reprocessar agora"}
           </button>
           <button
             type="button"
