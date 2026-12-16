@@ -76,7 +76,7 @@ export default function NotasEmitidasPage() {
   const visiveis = lista.filter(
     (e) =>
       (!filtroCredito || (controlaCredito(e) && e.creditoStatus === filtroCredito)) &&
-      (!termo || [e.fornecedor, e.loja, e.notaOriginalNumero, e.caso, String(e.numero)].some((x) => (x ?? "").toLowerCase().includes(termo)))
+      (!termo || [e.fornecedor, e.loja, e.notaOriginalNumero, e.caso, String(e.numero), e.creditoObs].some((x) => (x ?? "").toLowerCase().includes(termo)))
   );
 
   async function excluirRascunho(id: string) {
@@ -131,7 +131,7 @@ export default function NotasEmitidasPage() {
             <b style={{ color: r.cor }}>{r.rotulo}</b>: {r.n} nota(s) · R$ {r.total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
           </span>
         ))}
-        <input placeholder="Buscar fornecedor, loja, NF ou case" value={busca} onChange={(e) => setBusca(e.target.value)}
+        <input placeholder="Buscar fornecedor, loja, NF, case ou obs." value={busca} onChange={(e) => setBusca(e.target.value)}
           style={{ marginLeft: "auto", padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 240 }} />
       </div>
       <div className="card" style={{ padding: 0, overflowX: "auto" }}>
