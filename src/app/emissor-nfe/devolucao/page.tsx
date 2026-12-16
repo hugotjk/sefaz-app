@@ -22,10 +22,12 @@ const TRANSP_VAZIO: TransporteForm = {
   qtd: "", especie: "", marca: "", numeracao: "", pesoBruto: "", pesoLiquido: "",
 };
 interface NotaBusca { id: string; loja: string; fornecedor: string; numero: string; serie: string; valor: number; data: string | null; xmlPendente: boolean }
-const filtroCol: React.CSSProperties = {
-  display: "block", marginTop: 3, width: "90%", maxWidth: 180, height: 22, fontSize: 11, padding: "0 6px",
-  border: "1px solid var(--border)", borderRadius: 5, fontWeight: 400, background: "#fff", boxSizing: "border-box",
-};
+const cabFiltro: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 5 };
+// campo de filtro no cabeçalho: começa pequeno e cresce conforme o texto digitado
+const campoCab = (v: string): React.CSSProperties => ({
+  width: `${Math.max(3, v.length + 2)}ch`, height: 20, fontSize: 11, padding: "0 4px", fontWeight: 400,
+  border: "1px solid var(--border)", borderRadius: 4, background: "#fff", boxSizing: "content-box", minWidth: "3ch",
+});
 const campoBusca = (w: number): React.CSSProperties => ({
   width: w || undefined, height: 28, fontSize: 12, padding: "0 8px", border: "1px solid #d1d5db", borderRadius: 6, background: "#fff", boxSizing: "border-box",
 });
@@ -355,9 +357,9 @@ export default function DevolucaoPage() {
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead>
                 <tr style={{ textAlign: "left", color: "var(--text-dim)", fontSize: 11 }}>
-                  <th style={th}>Produto<input value={fProd} onChange={(e) => setFProd(e.target.value)} placeholder="filtrar produto/ref." style={filtroCol} /></th>
-                  <th style={th}>EAN<input value={fEan} onChange={(e) => setFEan(e.target.value)} placeholder="filtrar EAN" style={filtroCol} /></th>
-                  <th style={th}>Tam.<input value={fTam} onChange={(e) => setFTam(e.target.value)} placeholder="filtrar" style={{ ...filtroCol, width: 70 }} /></th>
+                  <th style={th}><span style={cabFiltro}>Produto<input value={fProd} onChange={(e) => setFProd(e.target.value)} aria-label="Filtrar produto ou referência" style={campoCab(fProd)} /></span></th>
+                  <th style={th}><span style={cabFiltro}>EAN<input value={fEan} onChange={(e) => setFEan(e.target.value)} aria-label="Filtrar EAN" style={campoCab(fEan)} /></span></th>
+                  <th style={th}><span style={cabFiltro}>Tam.<input value={fTam} onChange={(e) => setFTam(e.target.value)} aria-label="Filtrar tamanho" style={campoCab(fTam)} /></span></th>
                   <th style={{ ...th, textAlign: "right" }}>Qtd</th>
                   <th style={{ ...th, textAlign: "right" }}>Unit.</th>
                   <th style={{ ...th, textAlign: "right" }}>ICMS</th>
