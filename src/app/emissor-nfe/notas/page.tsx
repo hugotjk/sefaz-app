@@ -184,7 +184,7 @@ export default function NotasEmitidasPage() {
                     )}
                     <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=xml`}>XML</a>
                     {e.status === "AUTORIZADA" && (
-                      <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=danfe`} target="_blank">DANFE</a>
+                      <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=danfe`}>DANFE</a>
                     )}
                     {e.status === "CANCELADA" && (
                       <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=cancelamento`}>XML canc.</a>
