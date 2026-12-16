@@ -33,6 +33,12 @@ type Events = {
   "qive/importar-por-janela.solicitado": {
     data: { reset?: boolean };
   };
+  // Reprocessa NotaItem já gravados com as regras atuais (modelo/referência + temCadastro).
+  // Botão da Conferência de Produtos (escopo "todos") e job diário (cron, escopo "pendentes").
+  // `cursor`/`continuacao` só são usados pela própria função para continuar em outra execução.
+  "itens/reprocessar": {
+    data: { escopo?: "pendentes" | "todos"; cursor?: string; continuacao?: boolean };
+  };
   // Evento fictício, NUNCA disparado. Serve como "trigger nulo" para funções
   // de sync que ficaram suspensas (ver comentários "SUSPENSO" em
   // src/inngest/functions.ts). Reativar = devolver o `cron` original à função.
