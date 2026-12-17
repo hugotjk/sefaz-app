@@ -140,6 +140,8 @@ function ibscbsPorItem(xml: string): Map<number, string> {
 
 /** Valores monetários (tags <vXxx>) do bloco × (qtd devolvida / qtd original). Alíquotas (<pXxx>) não mudam. */
 export function escalarIbscbs(bloco: string, ratio: number): string {
+  // <gDevTrib> (devolução de tributo) é do fornecedor; na NF de devolução a SEFAZ rejeita (1111) — não copiar.
+  bloco = bloco.replace(/<gDevTrib>[\s\S]*?<\/gDevTrib>/g, "");
   let out = ratio === 1
     ? bloco
     : bloco.replace(/<(v[A-Za-z]+)>(-?\d+(?:\.\d+)?)<\/\1>/g, (_t, nome: string, val: string) => {
