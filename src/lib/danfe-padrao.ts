@@ -152,6 +152,14 @@ export async function gerarDanfePadrao(nfe: NFeParaExibir, opts: { previa?: bool
       cel("Outras Despesas", moeda(t.outrasDespesas), { align: "right" }), cel("Seguro", moeda(t.valorSeguro), { align: "right" }),
       cel("Valor do IPI", moeda(t.valorIpi), { align: "right" }), cel("Valor Total da Nota", moeda(t.valorTotalNota), { align: "right" }),
     ]]),
+    // IBS/CBS: só os totais, logo abaixo dos demais impostos (como na DANFE do fornecedor)
+    ...(nfe.ibscbs
+      ? [tabela(["*", "*", "*"], [[
+          cel("Base de Cálculo do IBS/CBS", br(nfe.ibscbs.total.bc), { align: "right" }),
+          cel("Valor do IBS", br(nfe.ibscbs.total.ibs), { align: "right" }),
+          cel("Valor da CBS", br(nfe.ibscbs.total.cbs), { align: "right" }),
+        ]])]
+      : []),
 
     faixa("Transportador/Volumes Transportados"),
     tabela(["*", 120, 70, 70, 100], [[
@@ -215,16 +223,6 @@ export async function gerarDanfePadrao(nfe: NFeParaExibir, opts: { previa?: bool
     tabela([120, 130, 150, "*"], [[
       cel("Inscrição Municipal", em.im || "ISENTO"), cel("Valor Total dos Serviços", ""), cel("Base de Cálculo do ISSQN", ""), cel("Valor do ISSQN", ""),
     ]]),
-    ...(nfe.ibscbs
-      ? [
-          faixa("IBS / CBS (Reforma Tributária)"),
-          tabela([30, 50, 70, "*", 50, "*", 50, "*"], [
-            ["Item", "CST", "cClassTrib", "Base cálculo", "IBS %", "Valor IBS", "CBS %", "Valor CBS"].map((t) => ({ text: t, style: "lbl" })),
-            ...nfe.ibscbs.itens.map((i) => [i.nItem, i.cst, i.cClassTrib, br(i.bc), br(i.pIbsUf), br(i.vIbs), br(i.pCbs), br(i.vCbs)].map((t) => ({ text: String(t), fontSize: 7 }))),
-            [{ text: "TOTAL", style: "lbl", colSpan: 3 }, {}, {}, { text: br(nfe.ibscbs.total.bc), fontSize: 7 }, {}, { text: br(nfe.ibscbs.total.ibs), fontSize: 7 }, {}, { text: br(nfe.ibscbs.total.cbs), fontSize: 7 }],
-          ] as any),
-        ]
-      : []),
     faixa("Dados Adicionais"),
     tabela(["*", 150], [[
       { stack: [{ text: "INFORMAÇÕES COMPLEMENTARES", style: "lbl" }, { text: nfe.informacoesComplementares === "0" ? " " : nfe.informacoesComplementares, fontSize: 8, margin: [0, 2, 0, 24] }] },
