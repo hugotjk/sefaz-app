@@ -20,8 +20,7 @@ export function MenuMobile() {
         <button type="button" className="topbar-botao" aria-label="Abrir menu" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
           ☰
         </button>
-        <img src="/icon-192.png" alt="" width={24} height={24} className="logo-img" />
-        <span className="topbar-titulo">Resumido</span>
+        <img src="/logo-resumido-escuro.svg" alt="Resumido" height={26} style={{ display: "block" }} />
       </header>
       <div className="menu-fundo" onClick={() => setAberto(false)} />
     </>
