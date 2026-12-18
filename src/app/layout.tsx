@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <MenuMobile />
         <div className="app-shell-sidebar">
           <aside className="sidebar">
-            <div className="sidebar-logo"><img src="/icon-192.png" alt="" width={28} height={28} className="logo-img" />Resumido</div>
+            <div className="sidebar-logo"><img src="/logo-resumido-escuro.svg" alt="Resumido" height={30} style={{ display: "block" }} /></div>
             <SidebarNav />
           </aside>
           <div className="app-content">
