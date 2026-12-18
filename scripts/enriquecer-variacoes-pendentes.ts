@@ -11,7 +11,9 @@
  *
  * --refazer: reconsulta no PDV os produtos que o relatório lista (modelo+referência com EAN de nota faltando),
  *   mesmo os que já tinham sido consultados — use depois de cadastrar EAN no PDV.
- * Opções: --todos  --limite=500 (máx. de produtos)  --paralelo=4 (consultas simultâneas ao PDV)  --rede=2
+ * --fornecedor=adidas: enfileira TODOS os produtos cujo fornecedor contenha o texto (ex.: adidas e adidas FLA) que
+ *   ainda têm variação sem EAN/tamanho ou nenhuma variação local; a simulação mostra a contagem por fornecedor.
+ * Opções: --fornecedor=TEXTO  --todos  --limite=500 (máx. de produtos)  --paralelo=4 (consultas simultâneas ao PDV)  --rede=2
  * Seguro para repetir: quem já tem EAN sai da fila. Se interromper (Ctrl+C), é só rodar de novo.
  */
 import { PrismaClient, Prisma } from "@prisma/client";
@@ -28,6 +30,8 @@ const arg = (n: string) => process.argv.find((x) => x.startsWith(`--${n}=`))?.sl
 const LIMITE = arg("limite") ? Number(arg("limite")) : Infinity;
 const PARALELO = Math.max(1, Math.min(8, Number(arg("paralelo") ?? 4)));
 const REDE = arg("rede") ? Number(arg("rede")) : null;
+// --fornecedor=adidas: TODOS os produtos desse fornecedor (nome contém o texto) com variação sem EAN ou sem variação nenhuma.
+const FORN = arg("fornecedor")?.trim() || null;
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function comRetryDb<T>(fn: () => Promise<T>): Promise<T> {
@@ -91,6 +95,25 @@ async function main() {
   const totalVar = fila.reduce((s, r) => s + r.n, 0);
   console.log(`${APLICAR ? "[APPLY]" : "[SIMULAÇÃO]"} prioritárias (por referência de nota sem cadastro): ${fila.length} produtos, ${totalVar} variações sem EAN`);
 
+  if (FORN) {
+    const filtroF = Prisma.sql`p."fornecedorNome" ILIKE ${"%" + FORN + "%"} ${REDE != null ? Prisma.sql`AND p."redeId" = ${REDE}` : Prisma.empty}`;
+    const resumo = await prisma.$queryRaw<{ forn: string | null; produtos: bigint; pendentes: bigint }[]>(Prisma.sql`
+      SELECT p."fornecedorNome" AS forn, count(*) AS produtos,
+             count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM "VariacaoProduto" v WHERE v."produtoId" = p.id)
+                                OR EXISTS (SELECT 1 FROM "VariacaoProduto" v WHERE v."produtoId" = p.id AND v.ean IS NULL)) AS pendentes
+        FROM "Produto" p WHERE ${filtroF} GROUP BY p."fornecedorNome" ORDER BY 2 DESC`);
+    console.log(`\nFornecedor contendo "${FORN}":`);
+    for (const r of resumo) console.log(`  ${r.forn}: ${r.produtos} produtos, ${r.pendentes} ainda sem EAN/tamanho`);
+    const pend = await prisma.$queryRaw<{ produtoId: string; redeId: number; n: bigint }[]>(Prisma.sql`
+      SELECT p.id AS "produtoId", p."redeId" AS "redeId", count(v.id) AS n
+        FROM "Produto" p LEFT JOIN "VariacaoProduto" v ON v."produtoId" = p.id
+       WHERE ${filtroF}
+       GROUP BY p.id, p."redeId" HAVING count(v.id) = 0 OR bool_or(v.ean IS NULL)`);
+    const ja = new Set(fila.map((f) => f.produtoId));
+    const extra = pend.filter((o) => !ja.has(o.produtoId)).map((o) => ({ produtoId: o.produtoId, redeId: o.redeId, n: Number(o.n) }));
+    console.log(`--fornecedor: + ${extra.length} produtos na fila (${extra.reduce((s, r) => s + r.n, 0)} variações locais sem EAN)`);
+    fila = fila.concat(extra);
+  }
   if (TODOS) {
     const ja = new Set(fila.map((f) => f.produtoId));
     const outros = await prisma.$queryRaw<{ produtoId: string; redeId: number; n: bigint }[]>(Prisma.sql`
