@@ -212,12 +212,21 @@ export default function DevolucaoPage() {
     fd.set("selecao", JSON.stringify(selecao)); fd.set("infCpl", infFinal); fd.set("caso", caso);
     fd.set("contador", contador ? "1" : "0"); fd.set("transporte", transporteJson());
     if (rascunhoId) fd.set("rascunhoId", rascunhoId);
-    const res = await fetch("/api/emissor/devolucao", { method: "POST", body: fd });
-    const data = await res.json();
-    setCarregando(false);
-    if (!res.ok) { setErro(data.error ?? "Erro."); return; }
-    setEmissao(data.emissao);
-    if (data.emissao?.status === "AUTORIZADA") { setRascunhoId(null); setAviso(null); }
+    // Sem resposta do servidor (queda, reinício, 502): não deixa a tela presa em "Aguarde...".
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 110_000);
+    try {
+      const res = await fetch("/api/emissor/devolucao", { method: "POST", body: fd, signal: ctrl.signal });
+      const data = await res.json();
+      if (!res.ok) { setErro(data.error ?? "Erro."); return; }
+      setEmissao(data.emissao);
+      if (data.emissao?.status === "AUTORIZADA") { setRascunhoId(null); setAviso(null); }
+    } catch {
+      setErro("O servidor não respondeu. Antes de tentar de novo, confira em “Notas emitidas” se a nota foi gerada (use Consultar se estiver sem resposta).");
+    } finally {
+      clearTimeout(t);
+      setCarregando(false);
+    }
   }
 
   // Sem case: tira o trecho ".CASE: {CASE}" do texto automático (o texto continua editável).
