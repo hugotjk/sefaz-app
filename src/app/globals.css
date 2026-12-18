@@ -798,6 +798,25 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 .eb-leve { background: transparent; border-color: transparent; color: var(--text-dim); }
 .eb-leve:hover:not(:disabled) { border-color: var(--border); color: var(--text); }
 .eb-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Barra de ações do emissor: colada no rodapé da tela, resultado da emissão logo acima dos botões */
+.eb-barra { position: sticky; bottom: 0; z-index: 30; margin-top: 16px; background: var(--panel);
+  border: 1px solid var(--border); border-radius: 10px 10px 0 0; box-shadow: 0 -4px 14px rgba(0,0,0,.07); padding: 10px 16px; }
+.eb-barra-msg { margin-bottom: 8px; }
+.eb-resultado { display: flex; align-items: center; gap: 12px; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; }
+.eb-res-ok { background: #f0fdf4; }
+.eb-res-erro { background: #fef2f2; }
+.eb-res-txt { flex: 1; min-width: 0; }
+.eb-res-txt b { font-size: 14px; }
+.eb-res-det { font-size: 12px; color: var(--text-dim); margin-top: 1px; }
+.eb-homolog-tag { margin-left: 6px; font-size: 9px; background: var(--panel-2); padding: 0 4px; border-radius: 3px; }
+.eb-linha { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.eb-lado { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.eb-lado-dir { justify-content: flex-end; }
+.eb-centro { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.eb-homolog { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-dim); white-space: nowrap; }
+.eb-emitir { color: #b91c1c; font-weight: 700; border: 2px solid #111; background: transparent; }
+.eb-emitir:hover:not(:disabled) { background: #b91c1c; border-color: #111; color: #fff; }
+@media (max-width: 900px) { .eb-lado { flex: 1 1 100%; } .eb-lado-dir { justify-content: center; } }
 .eb-grupo .eb-sep { flex: 0 0 1px; align-self: stretch; background: var(--border); margin: 0 4px; }
 .eb-acoes { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 /* Tela Notas emitidas: tabela mais compacta (botões e linhas menores) */

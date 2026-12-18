@@ -47,6 +47,7 @@ export default function DevolucaoPage() {
   const [novoCrt, setNovoCrt] = useState("1");
   const [novaSerie, setNovaSerie] = useState("");
   const [emissao, setEmissao] = useState<Emissao | null>(null);
+  const [homolog, setHomolog] = useState(false);
   const [novoCert, setNovoCert] = useState<File | null>(null);
   const [novaSenha, setNovaSenha] = useState("");
   const [rascunhoId, setRascunhoId] = useState<string | null>(null);
@@ -484,37 +485,65 @@ export default function DevolucaoPage() {
             )}
           </div>
 
-          <div className="eb-grupo">
-            <button className="eb" disabled={!pronto || carregando} onClick={previaDanfe}>Prévia do DANFE (PDF)</button>
-            <button className="eb" disabled={!analise || selecao.length === 0 || carregando} onClick={() => salvarRascunho(false)}>
-              Salvar rascunho
-            </button>
-            <span className="eb-sep" />
-            <button className="eb eb-primario" disabled={!pronto || carregando} onClick={() => enviar(false)}>
-              {carregando ? "Aguarde..." : "Enviar (homologação)"}
-            </button>
-            {analise.producaoLiberada && (
-              <>
-                <span className="eb-sep" />
-                <button className="eb eb-perigo" disabled={!pronto || carregando} onClick={() => enviar(true)}>
-                  Emitir em PRODUÇÃO
-                </button>
-              </>
+          <div className="eb-barra">
+            {(aviso || erro) && (
+              <div className="eb-barra-msg">
+                {aviso && <p style={{ fontSize: 13, margin: 0 }}>{aviso}</p>}
+                {erro && <p className="status-erro" style={{ margin: 0 }}>{erro}</p>}
+              </div>
             )}
-            <span style={{ fontSize: 13, color: "var(--text-dim)" }}>{selecao.length} item(ns)</span>
-          </div>
-          {aviso && <p style={{ fontSize: 13 }}>{aviso}</p>}
-          {erro && <p className="status-erro" style={{ marginTop: 12 }}>{erro}</p>}
-          {emissao && (
-            <div className="card" style={{ marginTop: 16 }}>
-              <p style={{ marginTop: 0 }} className={emissao.status === "AUTORIZADA" ? "status-ok" : "status-erro"}>
-                <b>{emissao.status === "AUTORIZADA" ? "Autorizada" : emissao.status === "REJEITADA" ? "Rejeitada" : emissao.status}</b>
-                {" "}{emissao.ambiente === 2 ? "(homologação — sem valor fiscal)" : "(PRODUÇÃO)"} · NF série {emissao.serie} nº {emissao.numero}
-              </p>
-              <p style={{ fontSize: 14 }}>{emissao.cStat} — {emissao.xMotivo}</p>
-              <a href="/emissor-nfe/notas">Ver em “Notas emitidas”</a>
+            {emissao && (
+              <div className={"eb-resultado " + (emissao.status === "AUTORIZADA" ? "eb-res-ok" : "eb-res-erro")}>
+                <div className="eb-res-txt">
+                  <b style={{ color: emissao.status === "AUTORIZADA" ? "#15803d" : "#dc2626" }}>
+                    {emissao.status === "INCERTA" ? "SEM RESPOSTA" : emissao.status}
+                  </b>
+                  {emissao.ambiente === 2 && <span className="eb-homolog-tag">HOMOLOG.</span>}
+                  <div className="eb-res-det">NF série {emissao.serie} nº {emissao.numero} · {emissao.cStat} {emissao.xMotivo}</div>
+                </div>
+                <div className="eb-acoes">
+                  {emissao.status === "AUTORIZADA" && (
+                    <>
+                      <a className="eb" href={`/api/emissor/emissoes/${emissao.id}?tipo=danfe&ver=1`} target="_blank" rel="noreferrer">Ver</a>
+                      <a className="eb" href={`/api/emissor/emissoes/${emissao.id}?tipo=danfe`}>PDF</a>
+                    </>
+                  )}
+                  <a className="eb" href={`/api/emissor/emissoes/${emissao.id}?tipo=xml`}>XML</a>
+                </div>
+              </div>
+            )}
+            <div className="eb-linha">
+              <div className="eb-lado">
+                {analise.producaoLiberada && (
+                  <label className="eb-homolog">
+                    <input type="checkbox" checked={homolog} onChange={(e) => setHomolog(e.target.checked)} />
+                    Homologação
+                  </label>
+                )}
+                {(homolog || !analise.producaoLiberada) && (
+                  <button className="eb eb-primario" disabled={!pronto || carregando} onClick={() => enviar(false)}>
+                    {carregando ? "Aguarde..." : "Enviar (homologação)"}
+                  </button>
+                )}
+              </div>
+              <div className="eb-centro">
+                <button className="eb" disabled={!pronto || carregando} onClick={previaDanfe}>Prévia do DANFE</button>
+                <button className="eb" disabled={!analise || selecao.length === 0 || carregando} onClick={() => salvarRascunho(false)}>
+                  Salvar rascunho
+                </button>
+                {analise.producaoLiberada && (
+                  <button className="eb eb-emitir" disabled={!pronto || carregando || homolog}
+                    title={homolog ? "Desmarque Homologação para emitir em produção" : undefined}
+                    onClick={() => enviar(true)}>
+                    {carregando ? "Aguarde..." : "Emitir NF-e"}
+                  </button>
+                )}
+              </div>
+              <div className="eb-lado eb-lado-dir">
+                <span style={{ fontSize: 13, color: "var(--text-dim)" }}>{selecao.length} item(ns)</span>
+              </div>
             </div>
-          )}
+          </div>
         </>
       )}
     </div>
