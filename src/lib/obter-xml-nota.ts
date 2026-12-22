@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { decryptCertificate } from "@/lib/crypto";
 import { consultarPorChave } from "@/lib/sefaz";
 import { parseNFeXml, ehResumoNFe } from "@/lib/parse-nfe-xml";
+import { popularNotaItens } from "@/lib/popular-nota-itens";
 
 const ERRO_RESUMO =
   "A SEFAZ ainda não liberou o XML completo desta nota (só o resumo está disponível). Isso é normal em notas recém-emitidas — tente novamente mais tarde.";
@@ -92,6 +93,15 @@ export async function obterXmlNota(chave: string): Promise<ResultadoXmlNota> {
       where: { id: nota.id },
       data: { xmlCompleto: resultado.xmlCompleto, numero, serie },
     });
+
+    // Já que o XML ficou salvo, o job `completarXmlNotas` não pega mais esta nota (ele só busca
+    // as de xmlCompleto vazio) — então os itens precisam ser populados AQUI, senão a nota fica
+    // sem itens e some do relatório "sem cadastro". Best-effort: não derruba o download.
+    try {
+      await popularNotaItens(nota.id, resultado.xmlCompleto);
+    } catch (e) {
+      console.error("[obterXmlNota] falha ao popular itens", nota.chaveAcesso, e);
+    }
 
     return { xml: resultado.xmlCompleto };
   } catch (err: any) {
