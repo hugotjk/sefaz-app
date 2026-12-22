@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 export default function NotasPage() {
   return (
-    <div className="tela-larga">
+    <div>
       <h1>Notas recebidas</h1>
       <NotasTable />
     </div>
