@@ -34,6 +34,7 @@ export default function NotasEmitidasPage() {
   const [just, setJust] = useState("");
   const [filtroCredito, setFiltroCredito] = useState("");
   const [busca, setBusca] = useState("");
+  const [copiadoId, setCopiadoId] = useState<string | null>(null);
 
   async function carregar() {
     const res = await fetch("/api/emissor/emissoes");
@@ -78,6 +79,53 @@ export default function NotasEmitidasPage() {
       (!filtroCredito || (controlaCredito(e) && e.creditoStatus === filtroCredito)) &&
       (!termo || [e.fornecedor, e.loja, e.notaOriginalNumero, e.caso, String(e.numero), e.creditoObs].some((x) => (x ?? "").toLowerCase().includes(termo)))
   );
+
+  // Copia, para colar no corpo de um e-mail: uma frase + tabela formatada (HTML) e o mesmo em texto simples.
+  async function copiarParaEmail(e: Emissao) {
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const valor = `R$ ${Number(e.vNF).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const data = new Date(e.createdAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    const linhas: [string, string, boolean][] = [
+      ["Loja", e.loja, false],
+      ["Fornecedor", e.fornecedor ?? "—", false],
+      ["NF de devolução", `nº ${e.numero} · série ${e.serie}`, true],
+      ["Referente à NF", e.notaOriginalNumero, false],
+      ["Case", e.caso || "—", false],
+      ["Valor", valor, true],
+      ["Emitida em", data, false],
+    ];
+    const frase = "Segue crédito aprovado.";
+    const borda = "border:1px solid #d9dee5;padding:6px 10px;";
+    const html =
+      `<div style="font-family:Calibri,Arial,sans-serif;font-size:14px;color:#1f2937;">` +
+      `<p style="margin:0 0 12px;">${esc(frase)}</p>` +
+      `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:13px;min-width:420px;">` +
+      `<tr><td colspan="2" bgcolor="#1f3a5f" style="background:#1f3a5f;color:#ffffff;padding:7px 10px;font-weight:bold;">NF de devolução autorizada</td></tr>` +
+      linhas.map(([r, v, neg]) =>
+        `<tr><td bgcolor="#f3f5f8" style="${borda}background:#f3f5f8;color:#4b5563;width:140px;">${esc(r)}</td>` +
+        `<td style="${borda}color:#1f2937;">${neg ? `<b>${esc(v)}</b>` : esc(v)}</td></tr>`).join("") +
+      `</table></div>`;
+    const texto = `${frase}\n\nNF de devolução autorizada\n` + linhas.map(([r, v]) => `${r}: ${v}`).join("\n");
+    try {
+      if (navigator.clipboard && typeof ClipboardItem !== "undefined") {
+        await navigator.clipboard.write([new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob([texto], { type: "text/plain" }),
+        })]);
+      } else {
+        const el = document.createElement("div");
+        el.contentEditable = "true"; el.style.position = "fixed"; el.style.left = "-9999px"; el.innerHTML = html;
+        document.body.appendChild(el);
+        const r = document.createRange(); r.selectNodeContents(el);
+        const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r);
+        document.execCommand("copy"); sel?.removeAllRanges(); document.body.removeChild(el);
+      }
+      setCopiadoId(e.id);
+      setTimeout(() => setCopiadoId((atual) => (atual === e.id ? null : atual)), 2000);
+    } catch {
+      setErro("Não consegui copiar. Libere o acesso à área de transferência no navegador e tente de novo.");
+    }
+  }
 
   async function excluirRascunho(id: string) {
     if (!window.confirm("Excluir este rascunho? Nenhuma nota foi emitida, então nada fiscal é afetado.")) return;
@@ -186,6 +234,17 @@ export default function NotasEmitidasPage() {
                       </>
                     )}
                     <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=xml`}>XML</a>
+                    {e.status === "AUTORIZADA" && (
+                      <button className="eb" title={copiadoId === e.id ? "Copiado" : "Copiar para colar no e-mail"} aria-label="Copiar para e-mail"
+                        onClick={() => copiarParaEmail(e)}
+                        style={{ display: "inline-flex", alignItems: "center", color: copiadoId === e.id ? "#15803d" : undefined }}>
+                        {copiadoId === e.id ? (
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+                        ) : (
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>
+                        )}
+                      </button>
+                    )}
                     {e.status === "CANCELADA" && (
                       <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=cancelamento`}>XML canc.</a>
                     )}
