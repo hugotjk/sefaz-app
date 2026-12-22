@@ -847,7 +847,8 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 }
 
 /* Emissor de NFe usa mais da largura da tela (tabelas largas) */
-.app-main:has(.emissor-largo) { max-width: 1800px; }
+.app-main:has(.emissor-largo, .tela-larga) { max-width: 1800px; }
+/* Qualquer tela com tabela larga marca o seu conteúdo com .tela-larga */
 
 /* Conferência de Produtos: produto inativo no PDV (ativar, não cadastrar) */
 .cp-tag-inativo {
