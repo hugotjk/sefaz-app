@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 interface Emissao {
   id: string; loja: string; ambiente: number; serie: number; numero: number; chave: string; status: string;
@@ -14,6 +14,15 @@ const CREDITO: { v: string; rotulo: string; cor: string }[] = [
   { v: "COBRADO", rotulo: "Cobrado", cor: "#2563eb" },
   { v: "PAGO", rotulo: "Pago pelo fornecedor", cor: "#15803d" },
   { v: "CONTESTADO", rotulo: "Contestado", cor: "#dc2626" },
+];
+
+// Ordem da lista: pendências (sem resposta/assinada) primeiro, depois autorizadas, rejeitadas, denegadas e canceladas.
+const GRUPOS: { id: string; rotulo: string; status: string[]; cor: string }[] = [
+  { id: "PEND", rotulo: "sem resposta", status: ["INCERTA", "ASSINADA"], cor: "#d97706" },
+  { id: "AUT", rotulo: "autorizadas", status: ["AUTORIZADA"], cor: "#15803d" },
+  { id: "REJ", rotulo: "rejeitadas", status: ["REJEITADA"], cor: "#dc2626" },
+  { id: "DEN", rotulo: "denegadas", status: ["DENEGADA"], cor: "#dc2626" },
+  { id: "CAN", rotulo: "canceladas", status: ["CANCELADA"], cor: "#6b7280" },
 ];
 
 const COR: Record<string, string> = {
@@ -79,6 +88,18 @@ export default function NotasEmitidasPage() {
       (!filtroCredito || (controlaCredito(e) && e.creditoStatus === filtroCredito)) &&
       (!termo || [e.fornecedor, e.loja, e.notaOriginalNumero, e.caso, String(e.numero), e.creditoObs].some((x) => (x ?? "").toLowerCase().includes(termo)))
   );
+
+  // Agrupa o que está na tela por situação (mais nova primeiro) e soma o valor de cada grupo.
+  const conhecidos = GRUPOS.flatMap((g) => g.status);
+  const grupos = [...GRUPOS, { id: "OUT", rotulo: "outras", status: [] as string[], cor: "#6b7280" }]
+    .map((g) => {
+      const itens = visiveis
+        .filter((e) => (g.id === "OUT" ? !conhecidos.includes(e.status) : g.status.includes(e.status)))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      const total = Math.round(itens.reduce((t, e) => t + Number(e.vNF) * 100, 0)) / 100;
+      return { ...g, itens, total };
+    })
+    .filter((g) => g.itens.length > 0);
 
   // Copia, para colar no corpo de um e-mail: uma frase + tabela formatada (HTML) e o mesmo em texto simples.
   async function copiarParaEmail(e: Emissao) {
@@ -193,7 +214,9 @@ export default function NotasEmitidasPage() {
           <tbody>
             {carregando && <tr><td style={td} colSpan={9}>Carregando...</td></tr>}
             {!carregando && lista.length === 0 && <tr><td style={td} colSpan={9}>Nenhuma nota emitida ainda.</td></tr>}
-            {visiveis.map((e) => (
+            {grupos.map((g) => (
+              <Fragment key={g.id}>
+              {g.itens.map((e) => (
               <tr key={e.id} style={{ borderTop: "1px solid var(--border)" }}>
                 <td style={{ ...td, width: 1, whiteSpace: "nowrap" }} title={`${e.cStat ?? ""} ${e.xMotivo ?? ""}`}>
                   <b style={{ color: COR[e.status] ?? "inherit" }}>{e.status === "INCERTA" ? "SEM RESPOSTA" : e.status}</b>
@@ -258,6 +281,13 @@ export default function NotasEmitidasPage() {
                   </div>
                 </td>
               </tr>
+            ))}
+              <tr style={{ background: "var(--panel-2)", borderTop: "1px solid var(--border)", borderBottom: "2px solid var(--border)" }}>
+                <td colSpan={5} style={{ ...td, textAlign: "right", fontWeight: 600, color: g.cor }}>Total {g.rotulo}</td>
+                <td style={{ ...td, fontWeight: 600, whiteSpace: "nowrap" }}>{g.total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td colSpan={3} style={td}></td>
+              </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>
