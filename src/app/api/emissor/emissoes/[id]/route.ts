@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { cancelarEmissao, consultarEmissao, emitir } from "@/lib/emissor-envio";
+import { cancelarEmissao, consultarEmissao, emitir, enviarCartaCorrecao, type CartaCorrecao } from "@/lib/emissor-envio";
 import { gerarDanfePadrao as gerarDanfePdf } from "@/lib/danfe-padrao";
 import { parseNFeXml } from "@/lib/parse-nfe-xml";
 import { contentDisposition, nomeArquivoNota } from "@/lib/nome-arquivo-nota";
@@ -24,6 +24,18 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       headers: { "Content-Type": "application/pdf", "Content-Disposition": contentDisposition(req.nextUrl.searchParams.get("ver") === "1" ? "inline" : "attachment", nome("pdf")) },
     });
   }
+  if (tipo === "cartas") {
+    const cartas = ((e.cartasCorrecao as unknown as CartaCorrecao[] | null) ?? []).map(({ xml, ...c }) => c);
+    return NextResponse.json({ cartas });
+  }
+  if (tipo === "cce") {
+    const seq = Number(req.nextUrl.searchParams.get("seq"));
+    const c = ((e.cartasCorrecao as unknown as CartaCorrecao[] | null) ?? []).find((x) => x.seq === seq);
+    if (!c) return NextResponse.json({ error: "Carta não encontrada." }, { status: 404 });
+    return new NextResponse(c.xml, {
+      headers: { "Content-Type": "application/xml", "Content-Disposition": contentDisposition("attachment", nome("xml", `_cce${seq}`)) },
+    });
+  }
   if (tipo === "cancelamento") {
     if (!e.xmlCancelamento) return NextResponse.json({ error: "Nota não cancelada." }, { status: 400 });
     return new NextResponse(e.xmlCancelamento, {
@@ -39,9 +51,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 /** acao: consultar (situação na SEFAZ pela chave) | reenviar (mesmos dados e número) */
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const { acao, justificativa } = await req.json().catch(() => ({}));
+  const { acao, justificativa, texto } = await req.json().catch(() => ({}));
   try {
     if (acao === "cancelar") return NextResponse.json({ emissao: await cancelarEmissao(params.id, String(justificativa ?? "")) });
+    if (acao === "carta") return NextResponse.json({ emissao: await enviarCartaCorrecao(params.id, String(texto ?? "")) });
     if (acao === "consultar") return NextResponse.json({ emissao: await consultarEmissao(params.id) });
     if (acao === "reenviar") {
       const e = await prisma.emissaoNfe.findUnique({ where: { id: params.id } });
