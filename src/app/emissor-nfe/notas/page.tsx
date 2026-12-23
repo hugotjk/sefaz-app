@@ -21,7 +21,7 @@ const COR: Record<string, string> = {
 };
 
 interface Rascunho {
-  id: string; loja: string; fornecedor: string; notaOriginalNumero: string; caso: string; itens: number; updatedAt: string;
+  id: string; loja: string; fornecedor: string; notaOriginalNumero: string; caso: string; obs: string | null; itens: number; updatedAt: string;
 }
 
 export default function NotasEmitidasPage() {
@@ -127,6 +127,12 @@ export default function NotasEmitidasPage() {
     }
   }
 
+  async function salvarObsRascunho(id: string, obs: string) {
+    const res = await fetch(`/api/emissor/rascunhos/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ obs }) });
+    if (!res.ok) { setErro("Não consegui salvar a observação do rascunho."); return; }
+    setRascunhos((rs) => rs.map((r) => (r.id === id ? { ...r, obs: obs.trim() || null } : r)));
+  }
+
   async function excluirRascunho(id: string) {
     if (!window.confirm("Excluir este rascunho? Nenhuma nota foi emitida, então nada fiscal é afetado.")) return;
     await fetch(`/api/emissor/rascunhos/${id}`, { method: "DELETE" });
@@ -160,6 +166,11 @@ export default function NotasEmitidasPage() {
                   <td style={{ padding: "6px 8px" }}>{r.loja}</td>
                   <td style={{ padding: "6px 8px" }}>{r.fornecedor} — NF {r.notaOriginalNumero}</td>
                   <td style={{ padding: "6px 8px" }}>{r.itens} item(ns){r.caso ? ` · case ${r.caso}` : ""}</td>
+                  <td style={{ padding: "6px 8px" }}>
+                    <input defaultValue={r.obs ?? ""} placeholder="obs." maxLength={300}
+                      onBlur={(ev) => { if (ev.target.value.trim() !== (r.obs ?? "")) salvarObsRascunho(r.id, ev.target.value); }}
+                      style={{ width: "100%", minWidth: 180, padding: "2px 6px", fontSize: 12, border: "1px solid var(--border)", borderRadius: 4 }} />
+                  </td>
                   <td style={{ padding: "6px 8px" }}>{new Date(r.updatedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
                   <td style={{ padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }}>
                     <a href={`/emissor-nfe/devolucao?rascunho=${r.id}`}>Abrir</a>{" · "}

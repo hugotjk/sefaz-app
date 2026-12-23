@@ -507,6 +507,7 @@ model EmissaoRascunho {
   caso               String   @default("")
   infCpl             String?  @db.Text
   contador           Boolean  @default(true)
+  obs                String?
   selecao            Json
   transporte         Json?
   xmlOriginal        String   @db.Text

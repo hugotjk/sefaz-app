@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const rascunhos = await prisma.emissaoRascunho.findMany({
     orderBy: { updatedAt: "desc" },
-    select: { id: true, lojaCnpj: true, fornecedor: true, notaOriginalNumero: true, caso: true, selecao: true, updatedAt: true },
+    select: { id: true, lojaCnpj: true, fornecedor: true, notaOriginalNumero: true, caso: true, obs: true, selecao: true, updatedAt: true },
   });
   const lojas = await prisma.emissorLoja.findMany({
     where: { cnpj: { in: Array.from(new Set(rascunhos.map((r) => r.lojaCnpj))) } },
