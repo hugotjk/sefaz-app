@@ -1,5 +1,6 @@
 "use client";
 
+import { BotaoProgresso } from "@/components/BotaoProgresso";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -339,20 +340,20 @@ export default function ConferenciaSemEanPage() {
                     Limpar seleção
                   </button>
                 )}
-                <button
-                  type="button"
+                <BotaoProgresso
                   className="btn"
                   style={{ padding: "5px 12px", fontSize: 12 }}
-                  disabled={selecionados.size === 0 || exportando}
+                  ocupado={exportando}
+                  disabled={selecionados.size === 0}
                   title={
                     selecionados.size === 0
                       ? "Marque os produtos que quer alterar"
                       : "Baixar a planilha de alteração de cadastro"
                   }
                   onClick={exportar}
-                >
-                  {exportando ? "Gerando…" : "⬇ Exportar planilha"}
-                </button>
+                  rotulo="⬇ Exportar planilha"
+                  rotuloOcupado="Gerando…"
+                />
                 <button
                   type="button"
                   className="btn-secundario"

@@ -1,5 +1,6 @@
 "use client";
 
+import { BotaoProgresso } from "@/components/BotaoProgresso";
 import { useEffect, useState } from "react";
 
 interface Item {
@@ -48,6 +49,9 @@ export default function DevolucaoPage() {
   const [novaSerie, setNovaSerie] = useState("");
   const [emissao, setEmissao] = useState<Emissao | null>(null);
   const [homolog, setHomolog] = useState(false);
+  const [prog, setProg] = useState<{ pct: number; fase: string } | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [salvarFalhou, setSalvarFalhou] = useState(false);
   const [confirmaProd, setConfirmaProd] = useState<{ loja: string; serie: number | string | null; numero: number | string | null; nf: string; emitente: string; itens: number; valor: string; caso: string } | null>(null);
   const [novoCert, setNovoCert] = useState<File | null>(null);
   const [novaSenha, setNovaSenha] = useState("");
@@ -175,11 +179,18 @@ export default function DevolucaoPage() {
     fd.set("infCpl", infFinal); fd.set("personalizado", infCpl !== null ? "1" : "0");
     fd.set("contador", contador ? "1" : "0"); fd.set("transporte", transporteJson());
     if (rascunhoId) fd.set("id", rascunhoId);
-    const res = await fetch("/api/emissor/rascunhos", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) { if (!silencioso) setErro(data.error ?? "Erro ao salvar."); return; }
-    setRascunhoId(data.id);
-    setAviso("Rascunho salvo — aparece em “Notas emitidas”. Nenhum número foi consumido.");
+    if (!silencioso) { setSalvarFalhou(false); setSalvando(true); }
+    try {
+      const res = await fetch("/api/emissor/rascunhos", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) { if (!silencioso) { setErro(data.error ?? "Erro ao salvar."); setSalvarFalhou(true); } return; }
+      setRascunhoId(data.id);
+      setAviso("Rascunho salvo — aparece em “Notas emitidas”. Nenhum número foi consumido.");
+    } catch {
+      if (!silencioso) { setErro("Não consegui salvar o rascunho (sem resposta do servidor)."); setSalvarFalhou(true); }
+    } finally {
+      if (!silencioso) setSalvando(false);
+    }
   }
 
   async function previaDanfe() {
@@ -196,6 +207,18 @@ export default function DevolucaoPage() {
     window.open(url, "_blank");
   }
 
+  // Barra de progresso da emissão: estimada (a SEFAZ não informa o andamento); anda devagar perto do fim e só fecha quando o resultado chega.
+  useEffect(() => {
+    if (!prog || prog.pct >= 100) return;
+    const t0 = performance.now();
+    const id = setInterval(() => {
+      const t = performance.now() - t0;
+      const fase = t < 1500 ? "Assinando a nota…" : t < 3500 ? "Enviando à SEFAZ…" : "Aguardando autorização…";
+      setProg((p) => (p && p.pct < 100 ? { pct: Math.min(92, 100 * (1 - Math.exp(-t / 3000))), fase } : p));
+    }, 150);
+    return () => clearInterval(id);
+  }, [prog === null, prog !== null && prog.pct >= 100]);
+
   async function enviar(prod = false, confirmado = false) {
     if (!arquivo || !analise) return;
     if (prod && !confirmado) {
@@ -210,6 +233,7 @@ export default function DevolucaoPage() {
       return;
     }
     setCarregando(true); setErro(null); setEmissao(null);
+    setProg({ pct: 2, fase: "Assinando a nota…" });
     const fd = new FormData();
     fd.set("acao", "enviar"); fd.set("xml", arquivo); fd.set("ambiente", prod ? "1" : "2");
     fd.set("selecao", JSON.stringify(selecao)); fd.set("infCpl", infFinal); fd.set("caso", caso);
@@ -228,6 +252,8 @@ export default function DevolucaoPage() {
       setErro("O servidor não respondeu. Antes de tentar de novo, confira em “Notas emitidas” se a nota foi gerada (use Consultar se estiver sem resposta).");
     } finally {
       clearTimeout(t);
+      setProg((p) => (p ? { pct: 100, fase: "Concluído" } : p));
+      setTimeout(() => setProg(null), 500);
       setCarregando(false);
     }
   }
@@ -498,6 +524,12 @@ export default function DevolucaoPage() {
           </div>
 
           <div className="eb-barra">
+            {prog && (
+              <div className="eb-prog" role="progressbar" aria-valuenow={Math.round(prog.pct)} aria-valuemin={0} aria-valuemax={100}>
+                <div className="eb-prog-txt">{prog.fase}</div>
+                <div className="eb-prog-trilho"><div className="eb-prog-fill" style={{ width: `${prog.pct}%` }} /></div>
+              </div>
+            )}
             {(aviso || erro) && (
               <div className="eb-barra-msg">
                 {aviso && <p style={{ fontSize: 13, margin: 0 }}>{aviso}</p>}
@@ -540,9 +572,8 @@ export default function DevolucaoPage() {
               </div>
               <div className="eb-centro">
                 <button className="eb" disabled={!pronto || carregando} onClick={previaDanfe}>Prévia do DANFE</button>
-                <button className="eb" disabled={!analise || selecao.length === 0 || carregando} onClick={() => salvarRascunho(false)}>
-                  Salvar rascunho
-                </button>
+                <BotaoProgresso className="eb" ocupado={salvando} falhou={salvarFalhou} disabled={!analise || selecao.length === 0 || carregando}
+                  onClick={() => salvarRascunho(false)} rotulo="Salvar rascunho" rotuloPronto="Salvo ✓" />
                 {analise.producaoLiberada && (
                   <button className="eb eb-emitir" disabled={!pronto || carregando || homolog}
                     title={homolog ? "Desmarque Homologação para emitir em produção" : undefined}

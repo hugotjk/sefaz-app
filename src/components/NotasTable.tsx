@@ -1,5 +1,6 @@
 "use client";
 
+import { Esqueleto } from "@/components/Esqueleto";
 import { useCallback, useEffect, useState } from "react";
 import { NotaModal } from "@/components/NotaModal";
 
@@ -327,7 +328,7 @@ export function NotasTable() {
         {erro ? (
           <p style={{ color: "var(--red)" }}>{erro}</p>
         ) : !dados && carregando ? (
-          <p style={{ color: "var(--text-dim)" }}>Carregando notas...</p>
+          <Esqueleto linhas={8} />
         ) : total === 0 ? (
           <p style={{ color: "var(--text-dim)" }}>
             {filtroAtivo

@@ -1,5 +1,6 @@
 "use client";
 
+import { Esqueleto } from "@/components/Esqueleto";
 import { useEffect, useMemo, useState } from "react";
 import "./produtos.css";
 
@@ -148,7 +149,7 @@ function DetalheProduto({ item, onFechar }: { item: Item; onFechar: () => void }
           <button className="pr-fechar" onClick={onFechar} aria-label="Fechar">✕</button>
         </div>
         {erro && <div className="pr-erro">{erro}</div>}
-        {!d && !erro && <div className="pr-sub" style={{ marginTop: 12 }}>Carregando…</div>}
+        {!d && !erro && <div style={{ marginTop: 12 }}><Esqueleto linhas={5} /></div>}
         {d && (
           <>
             <div className="pr-kpis">
@@ -241,7 +242,7 @@ function LinhasFolha({ item, dias, tipo, loja, titulo, onFechar }: { item: Item;
         <div className="pr-topo"><div><h2>{TITULO[tipo]} — {titulo}</h2><div className="pr-sub">{item.descricao} · últimos {dias} dias</div></div>
           <button className="pr-fechar" onClick={onFechar}>✕</button></div>
         {erro && <div className="pr-erro">{erro}</div>}
-        {!linhas && !erro && <div className="pr-sub" style={{ marginTop: 12 }}>Carregando…</div>}
+        {!linhas && !erro && <div style={{ marginTop: 12 }}><Esqueleto linhas={8} /></div>}
         {linhas && (
           <div className="pr-tabela-wrap" style={{ marginTop: 10 }}><table className="pr-tabela"><thead><tr>
             {colunas.map(([c, t, num]) => <th key={c} onClick={() => o.alternar(c, num)}>{t}{o.seta(c)}</th>)}

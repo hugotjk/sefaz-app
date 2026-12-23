@@ -1,5 +1,7 @@
 "use client";
 
+import { BotaoProgresso } from "@/components/BotaoProgresso";
+import { Esqueleto } from "@/components/Esqueleto";
 import { useEffect, useState } from "react";
 
 interface Resultado {
@@ -220,9 +222,8 @@ export default function CertificadosPage() {
             Lojas sem certificado
             {lojasSemCertificado.length ? ` (${lojasSemCertificado.length})` : ""}
           </button>
-          <button className="btn" disabled={sincronizandoTudo || !temAtivos} onClick={sincronizarTodos}>
-            {sincronizandoTudo ? "Disparando..." : "🔄 Sincronizar todos agora"}
-          </button>
+          <BotaoProgresso className="btn" ocupado={sincronizandoTudo} disabled={!temAtivos} onClick={sincronizarTodos}
+            rotulo="🔄 Sincronizar todos agora" rotuloOcupado="Disparando..." rotuloPronto="Disparado ✓" />
         </div>
       </div>
 
@@ -285,7 +286,7 @@ export default function CertificadosPage() {
       )}
       <div className="card">
         {carregandoLista ? (
-          <p style={{ color: "var(--text-dim)" }}>Carregando...</p>
+          <Esqueleto linhas={4} />
         ) : certificados.length === 0 ? (
           <p style={{ color: "var(--text-dim)" }}>Nenhum certificado cadastrado ainda.</p>
         ) : (
