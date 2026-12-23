@@ -48,6 +48,7 @@ export default function DevolucaoPage() {
   const [novaSerie, setNovaSerie] = useState("");
   const [emissao, setEmissao] = useState<Emissao | null>(null);
   const [homolog, setHomolog] = useState(false);
+  const [confirmaProd, setConfirmaProd] = useState<{ loja: string; serie: number | string | null; numero: number | string | null; nf: string; emitente: string; itens: number; valor: string; caso: string } | null>(null);
   const [novoCert, setNovoCert] = useState<File | null>(null);
   const [novaSenha, setNovaSenha] = useState("");
   const [rascunhoId, setRascunhoId] = useState<string | null>(null);
@@ -195,16 +196,18 @@ export default function DevolucaoPage() {
     window.open(url, "_blank");
   }
 
-  async function enviar(prod = false) {
+  async function enviar(prod = false, confirmado = false) {
     if (!arquivo || !analise) return;
-    if (prod) {
+    if (prod && !confirmado) {
       const valor = analise.original.itens
         .reduce((t, it) => t + Math.round(Number(qtds[it.nItem] || 0) * Number(it.vUnCom) * 100) / 100, 0)
         .toLocaleString("pt-BR", { minimumFractionDigits: 2 });
-      const ok = window.confirm(
-        `EMITIR NF-e REAL (com valor fiscal)?\n\nLoja: ${analise.loja.razaoSocial}\nSérie ${analise.loja.serie}, nº ${analise.loja.proximoNumero}\nReferente à NF ${analise.original.numero} da ${analise.original.emitente.nome}\n${selecao.length} item(ns), valor aproximado R$ ${valor}\nCase: ${caso.trim() || "(sem case)"}\n\nSó pode ser desfeita por cancelamento (normalmente até 24 h).`
-      );
-      if (!ok) return;
+      // Confirmação em janela própria (a do navegador cortava o texto e exigia rolagem).
+      setConfirmaProd({
+        loja: analise.loja.razaoSocial, serie: analise.loja.serie, numero: analise.loja.proximoNumero,
+        nf: analise.original.numero, emitente: analise.original.emitente.nome, itens: selecao.length, valor, caso: caso.trim() || "(sem case)",
+      });
+      return;
     }
     setCarregando(true); setErro(null); setEmissao(null);
     const fd = new FormData();
@@ -554,6 +557,36 @@ export default function DevolucaoPage() {
             </div>
           </div>
         </>
+      )}
+      {confirmaProd && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60, padding: 12 }}
+          onClick={() => setConfirmaProd(null)}>
+          <div className="card" role="dialog" aria-modal="true" aria-label="Confirmar emissão da NF-e" style={{ width: 520, maxWidth: "100%", margin: 0 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: "0 0 10px", color: "#b91c1c" }}>Emitir NF-e REAL (com valor fiscal)?</h3>
+            <table style={{ width: "100%", fontSize: 14, borderCollapse: "collapse" }}>
+              <tbody>
+                {([
+                  ["Loja", confirmaProd.loja],
+                  ["Série / nº", `${confirmaProd.serie ?? "?"} / ${confirmaProd.numero ?? "?"}`],
+                  ["Referente à NF", `${confirmaProd.nf} da ${confirmaProd.emitente}`],
+                  ["Itens", `${confirmaProd.itens} item(ns)`],
+                  ["Valor aproximado", `R$ ${confirmaProd.valor}`],
+                  ["Case", confirmaProd.caso],
+                ] as [string, string][]).map(([r, v]) => (
+                  <tr key={r}>
+                    <td style={{ padding: "4px 10px 4px 0", color: "#6b7280", whiteSpace: "nowrap", verticalAlign: "top" }}>{r}</td>
+                    <td style={{ padding: "4px 0", fontWeight: 600 }}>{v}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p style={{ fontSize: 13, color: "#6b7280", margin: "10px 0 14px" }}>Só pode ser desfeita por cancelamento (normalmente até 24 h).</p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" className="eb" autoFocus onClick={() => setConfirmaProd(null)}>Voltar</button>
+              <button type="button" className="eb eb-emitir" onClick={() => { setConfirmaProd(null); enviar(true, true); }}>Emitir NF-e</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
