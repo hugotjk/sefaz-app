@@ -195,11 +195,11 @@ export default function NotasEmitidasPage() {
             {!carregando && lista.length === 0 && <tr><td style={td} colSpan={9}>Nenhuma nota emitida ainda.</td></tr>}
             {visiveis.map((e) => (
               <tr key={e.id} style={{ borderTop: "1px solid var(--border)" }}>
-                <td style={{ ...td, width: 1 }} title={`${e.cStat ?? ""} ${e.xMotivo ?? ""}`}>
+                <td style={{ ...td, width: 1, whiteSpace: "nowrap" }} title={`${e.cStat ?? ""} ${e.xMotivo ?? ""}`}>
                   <b style={{ color: COR[e.status] ?? "inherit" }}>{e.status === "INCERTA" ? "SEM RESPOSTA" : e.status}</b>
                   {e.ambiente === 2 && <span style={{ marginLeft: 4, fontSize: 9, background: "var(--panel-2)", padding: "0 4px", borderRadius: 3 }}>HOMOLOG.</span>}
-                  {e.status !== "AUTORIZADA" && (
-                    <div style={{ fontSize: 10, color: "var(--text-dim)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis" }}>{e.cStat} {e.xMotivo}</div>
+                  {e.status !== "AUTORIZADA" && e.cStat && (
+                    <span style={{ marginLeft: 6, fontSize: 10, color: "var(--text-dim)" }}>cStat {e.cStat}</span>
                   )}
                 </td>
                 <td style={{ ...td, maxWidth: 170, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.loja}>{e.loja}</td>
