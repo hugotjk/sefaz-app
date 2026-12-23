@@ -230,35 +230,35 @@ export default function NotasEmitidasPage() {
       {rascunhos.length > 0 && (() => {
         const t = buscaRasc.trim().toLowerCase();
         const vis = rascunhos.filter((r) => !t || [r.loja, r.fornecedor, r.notaOriginalNumero, r.caso, r.obs].some((x) => (x ?? "").toLowerCase().includes(t)));
-        const thR: React.CSSProperties = { padding: "6px 8px", fontWeight: 600, textAlign: "left" };
+        const thR: React.CSSProperties = { ...th, textAlign: "left" };
         return (
-          <div className="card" style={{ marginBottom: 16, fontSize: 13 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div className="card" style={{ marginBottom: 16, padding: 0, overflowX: "auto" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 14px", fontSize: 13 }}>
               <b>Rascunhos (não enviados à SEFAZ)</b>
               <input placeholder="Buscar loja, fornecedor, NF, case ou obs." value={buscaRasc} onChange={(e) => setBuscaRasc(e.target.value)}
                 style={{ marginLeft: "auto", padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 240 }} />
             </div>
-            <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
+            <table className="tabela-notas" style={{ width: "auto", minWidth: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead>
-                <tr style={{ color: "var(--text-dim)", fontSize: 12 }}>
+                <tr style={{ textAlign: "left", color: "var(--text-dim)", fontSize: 11 }}>
                   <th style={thR}>Loja</th><th style={thR}>Fornecedor — NF</th><th style={thR}>Itens · case</th>
                   <th style={{ ...thR, textAlign: "right" }}>Valor</th><th style={thR}>Obs.</th><th style={thR}>Data</th><th style={thR}></th>
                 </tr>
               </thead>
               <tbody>
-                {vis.length === 0 && <tr><td style={{ padding: "6px 8px" }} colSpan={7}>Nenhum rascunho encontrado.</td></tr>}
+                {vis.length === 0 && <tr><td style={td} colSpan={7}>Nenhum rascunho encontrado.</td></tr>}
                 {vis.map((r) => (
                   <tr key={r.id} style={{ borderTop: "1px solid var(--border)" }}>
-                    <td style={{ padding: "6px 8px" }}>{r.loja}</td>
-                    <td style={{ padding: "6px 8px" }}>{r.fornecedor} — NF {r.notaOriginalNumero}</td>
-                    <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{r.itens} item(ns){r.caso ? ` · case ${r.caso}` : ""}</td>
-                    <td style={{ padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }}>{Number(r.valor).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
-                    <td style={{ padding: "6px 8px" }}>
+                    <td style={td}>{r.loja}</td>
+                    <td style={td}>{r.fornecedor} — NF {r.notaOriginalNumero}</td>
+                    <td style={td}>{r.itens} item(ns){r.caso ? ` · case ${r.caso}` : ""}</td>
+                    <td style={{ ...td, textAlign: "right" }}>{Number(r.valor).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                    <td style={td}>
                       <CampoObs valorInicial={r.obs ?? ""} sugestoes={sugestoesObs} onSalvar={(v) => salvarObsRascunho(r.id, v)}
-                        style={{ width: "100%", minWidth: 180, padding: "2px 6px", fontSize: 12, border: "1px solid var(--border)", borderRadius: 4 }} />
+                        style={{ width: 220, padding: "2px 4px", fontSize: 11, border: "1px solid var(--border)", borderRadius: 4 }} />
                     </td>
-                    <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{new Date(r.updatedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
-                    <td style={{ padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }}>
+                    <td style={td}>{new Date(r.updatedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+                    <td style={{ ...td, textAlign: "right" }}>
                       <div className="eb-acoes" style={{ justifyContent: "flex-end" }}>
                         <a className="eb" href={`/emissor-nfe/devolucao?rascunho=${r.id}`}>Abrir</a>
                         <BotaoSegurar titulo="Mantenha pressionado para excluir" onConcluir={() => excluirRascunho(r.id)}>Excluir</BotaoSegurar>
