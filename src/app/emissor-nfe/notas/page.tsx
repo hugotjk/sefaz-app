@@ -8,7 +8,7 @@ interface Emissao {
   id: string; loja: string; ambiente: number; serie: number; numero: number; chave: string; status: string;
   cStat: string | null; xMotivo: string | null; nProt: string | null; vNF: string;
   notaOriginalNumero: string; caso: string; createdAt: string;
-  fornecedor: string | null; creditoStatus: string; creditoObs: string | null; creditoAtualizadoEm: string | null;
+  cartas?: number; fornecedor: string | null; creditoStatus: string; creditoObs: string | null; creditoAtualizadoEm: string | null;
 }
 
 const CREDITO: { v: string; rotulo: string; cor: string }[] = [
@@ -80,6 +80,9 @@ export default function NotasEmitidasPage() {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState<Emissao | null>(null);
+  const [cartaDe, setCartaDe] = useState<Emissao | null>(null);
+  const [textoCarta, setTextoCarta] = useState("");
+  const [cartasAnt, setCartasAnt] = useState<{ seq: number; texto: string; dhEvento: string }[]>([]);
   const [just, setJust] = useState("");
   const [filtroCredito, setFiltroCredito] = useState("");
   const [busca, setBusca] = useState("");
@@ -207,6 +210,26 @@ export default function NotasEmitidasPage() {
   async function excluirRascunho(id: string) {
     if (!window.confirm("Excluir este rascunho? Nenhuma nota foi emitida, então nada fiscal é afetado.")) return;
     await fetch(`/api/emissor/rascunhos/${id}`, { method: "DELETE" });
+    await carregar();
+  }
+
+  async function abrirCarta(e: Emissao) {
+    setCartaDe(e); setTextoCarta(""); setErro(null); setCartasAnt([]);
+    const r = await fetch(`/api/emissor/emissoes/${e.id}?tipo=cartas`);
+    if (r.ok) setCartasAnt((await r.json()).cartas ?? []);
+  }
+
+  async function enviarCarta() {
+    if (!cartaDe) return;
+    setOcupado(cartaDe.id); setErro(null);
+    const res = await fetch(`/api/emissor/emissoes/${cartaDe.id}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ acao: "carta", texto: textoCarta }),
+    });
+    const data = await res.json();
+    setOcupado(null);
+    if (!res.ok) { setErro(data.error ?? "Erro."); return; }
+    setCartaDe(null); setTextoCarta("");
     await carregar();
   }
 
@@ -346,6 +369,12 @@ export default function NotasEmitidasPage() {
                         )}
                       </button>
                     )}
+                    {e.status === "AUTORIZADA" && (
+                      <button className="eb" disabled={ocupado === e.id} onClick={() => abrirCarta(e)}
+                        title={`Carta de correção${e.cartas ? ` (${e.cartas} enviada${e.cartas > 1 ? "s" : ""})` : ""}`} aria-label="Carta de correção">
+                        CC{e.cartas ? ` ${e.cartas}` : ""}
+                      </button>
+                    )}
                     {e.status === "CANCELADA" && (
                       <a className="eb" href={`/api/emissor/emissoes/${e.id}?tipo=cancelamento`}>XML canc.</a>
                     )}
@@ -371,6 +400,39 @@ export default function NotasEmitidasPage() {
         </table>
       </div>
 
+      {cartaDe && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60 }}
+          onClick={() => !ocupado && setCartaDe(null)}>
+          <form className="card" style={{ width: 520, maxWidth: "92vw" }} onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => { e.preventDefault(); if (textoCarta.trim().length >= 15 && !ocupado) enviarCarta(); }}>
+            <h3 style={{ marginTop: 0 }}>Carta de correção — NF {cartaDe.numero} (série {cartaDe.serie})</h3>
+            <p style={{ fontSize: 13, color: "var(--text-dim)" }}>
+              Serve só para corrigir texto, como informações complementares, transportadora e endereço. <b>Não vale</b> para valor, quantidade,
+              produto, destinatário ou datas. A carta não desfaz a nota e não pode ser apagada depois (limite de 20 por nota).
+            </p>
+            {cartasAnt.length > 0 && (
+              <div style={{ fontSize: 12, marginBottom: 8, maxHeight: 110, overflowY: "auto", border: "1px solid var(--border)", borderRadius: 6, padding: 6 }}>
+                {cartasAnt.map((c) => (
+                  <div key={c.seq}><b>#{c.seq}</b> · {new Date(c.dhEvento).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {c.texto}{" "}
+                    <a href={`/api/emissor/emissoes/${cartaDe.id}?tipo=cce&seq=${c.seq}`}>XML</a></div>
+                ))}
+              </div>
+            )}
+            <div className="field">
+              <label>Correção (15 a 1000 caracteres) — {textoCarta.trim().length}/1000</label>
+              <textarea rows={4} value={textoCarta} onChange={(e) => setTextoCarta(e.target.value)} maxLength={1000}
+                style={{ width: "100%", padding: 8, border: "1px solid var(--border)", borderRadius: 6 }} />
+            </div>
+            {erro && <p className="status-erro">{erro}</p>}
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" className="btn-secundario" disabled={!!ocupado} onClick={() => setCartaDe(null)}>Voltar</button>
+              <button type="submit" className="btn" disabled={!!ocupado || textoCarta.trim().length < 15}>
+                {ocupado ? "Enviando..." : "Enviar carta de correção"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
       {cancelando && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}
           onClick={() => !ocupado && setCancelando(null)}>

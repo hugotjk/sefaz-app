@@ -19,7 +19,12 @@ export async function GET() {
            FROM "EmissaoNfe" WHERE id = ANY($1::text[])`, ids)
     : [];
   const fornecedor = new Map(forn.map((f) => [f.id, f.fornecedor]));
+  const nc = ids.length
+    ? await prisma.$queryRawUnsafe<{ id: string; n: number }[]>(
+        `SELECT id, jsonb_array_length("cartasCorrecao")::int AS n FROM "EmissaoNfe" WHERE id = ANY($1::text[]) AND "cartasCorrecao" IS NOT NULL`, ids)
+    : [];
+  const cartas = new Map(nc.map((c) => [c.id, c.n]));
   return NextResponse.json({
-    emissoes: emissoes.map((e) => ({ ...e, loja: nome.get(e.lojaCnpj) ?? e.lojaCnpj, fornecedor: fornecedor.get(e.id) ?? null })),
+    emissoes: emissoes.map((e) => ({ ...e, loja: nome.get(e.lojaCnpj) ?? e.lojaCnpj, fornecedor: fornecedor.get(e.id) ?? null, cartas: cartas.get(e.id) ?? 0 })),
   });
 }

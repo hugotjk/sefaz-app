@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { decryptCertificate } from "@/lib/crypto";
 import { assinarEvento, assinarNFe } from "@/lib/nfe-assinatura";
-import { montarCancelamento } from "@/lib/nfe-evento";
+import { MAX_CARTAS, montarCancelamento, montarCartaCorrecao } from "@/lib/nfe-evento";
 import { Prisma } from "@prisma/client";
 import { CNPJ_CONTADOR_PADRAO, lerNotaOriginal, montarDevolucao, type Transporte } from "@/lib/nfe-devolucao";
 import {
@@ -170,6 +170,35 @@ export async function cancelarEmissao(id: string, xJust: string) {
     });
   } else {
     throw new Error(`SEFAZ não cancelou: ${ret.cStat} — ${ret.xMotivo}`);
+  }
+  return prisma.emissaoNfe.findUniqueOrThrow({ where: { id }, select: LISTA });
+}
+
+export interface CartaCorrecao { seq: number; texto: string; nProt: string | null; cStat: string; dhEvento: string; xml: string }
+
+/** Carta de Correção (evento 110110): corrige só texto (nada de valor, quantidade, destinatário ou datas). Até 20 por nota. */
+export async function enviarCartaCorrecao(id: string, texto: string) {
+  const e = await prisma.emissaoNfe.findUniqueOrThrow({ where: { id } });
+  if (e.status !== "AUTORIZADA" || !e.nProt) throw new Error("Só é possível corrigir notas autorizadas.");
+  if (e.ambiente === 1 && !PRODUCAO_LIBERADA) throw new Error("Produção ainda não está liberada.");
+  const cartas = ((e.cartasCorrecao as unknown as CartaCorrecao[] | null) ?? []);
+  const seq = cartas.length + 1;
+  if (seq > MAX_CARTAS) throw new Error(`Esta nota já tem ${MAX_CARTAS} cartas de correção (limite da SEFAZ).`);
+  const { pfx, senha } = await carregarCertificado(e.lojaCnpj);
+  const assinado = assinarEvento(
+    montarCartaCorrecao({ cnpj: e.lojaCnpj, chave: e.chave, xCorrecao: texto, seq, ambiente: e.ambiente as Ambiente }),
+    pfx, senha
+  );
+  const ret = await enviarEvento(assinado, e.ambiente as Ambiente, pfx, senha);
+  // 135 = registrado e vinculado à NF-e; 136 = registrado, mas sem vínculo (raro)
+  if (["135", "136"].includes(ret.cStat) && ret.retEventoXml) {
+    const nova: CartaCorrecao = {
+      seq, texto: texto.trim().replace(/\s+/g, " "), nProt: ret.nProt ?? null, cStat: ret.cStat,
+      dhEvento: ret.dhRegEvento ?? new Date().toISOString(), xml: montarProcEvento(assinado, ret.retEventoXml),
+    };
+    await prisma.emissaoNfe.update({ where: { id }, data: { cartasCorrecao: [...cartas, nova] as unknown as Prisma.InputJsonValue } });
+  } else {
+    throw new Error(`SEFAZ não registrou a carta: ${ret.cStat} — ${ret.xMotivo}`);
   }
   return prisma.emissaoNfe.findUniqueOrThrow({ where: { id }, select: LISTA });
 }

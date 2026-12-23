@@ -487,6 +487,8 @@ model EmissaoNfe {
   cancJustificativa  String?
   cancProtocolo      String?
   xmlCancelamento    String?   @db.Text
+  // Cartas de correção (evento 110110): [{ seq, texto, nProt, cStat, dhEvento, xml }]
+  cartasCorrecao     Json?
   transporte         Json?
   // Cobrança do crédito ao fornecedor: PENDENTE | COBRADO | PAGO | CONTESTADO (só sinaliza; a nota não some da lista)
   creditoStatus        String    @default("PENDENTE")
