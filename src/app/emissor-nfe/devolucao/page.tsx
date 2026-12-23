@@ -1,5 +1,6 @@
 "use client";
 
+import { BotaoProgresso } from "@/components/BotaoProgresso";
 import { useEffect, useState } from "react";
 
 interface Item {
@@ -49,6 +50,8 @@ export default function DevolucaoPage() {
   const [emissao, setEmissao] = useState<Emissao | null>(null);
   const [homolog, setHomolog] = useState(false);
   const [prog, setProg] = useState<{ pct: number; fase: string } | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [salvarFalhou, setSalvarFalhou] = useState(false);
   const [confirmaProd, setConfirmaProd] = useState<{ loja: string; serie: number | string | null; numero: number | string | null; nf: string; emitente: string; itens: number; valor: string; caso: string } | null>(null);
   const [novoCert, setNovoCert] = useState<File | null>(null);
   const [novaSenha, setNovaSenha] = useState("");
@@ -176,11 +179,18 @@ export default function DevolucaoPage() {
     fd.set("infCpl", infFinal); fd.set("personalizado", infCpl !== null ? "1" : "0");
     fd.set("contador", contador ? "1" : "0"); fd.set("transporte", transporteJson());
     if (rascunhoId) fd.set("id", rascunhoId);
-    const res = await fetch("/api/emissor/rascunhos", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) { if (!silencioso) setErro(data.error ?? "Erro ao salvar."); return; }
-    setRascunhoId(data.id);
-    setAviso("Rascunho salvo — aparece em “Notas emitidas”. Nenhum número foi consumido.");
+    if (!silencioso) { setSalvarFalhou(false); setSalvando(true); }
+    try {
+      const res = await fetch("/api/emissor/rascunhos", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) { if (!silencioso) { setErro(data.error ?? "Erro ao salvar."); setSalvarFalhou(true); } return; }
+      setRascunhoId(data.id);
+      setAviso("Rascunho salvo — aparece em “Notas emitidas”. Nenhum número foi consumido.");
+    } catch {
+      if (!silencioso) { setErro("Não consegui salvar o rascunho (sem resposta do servidor)."); setSalvarFalhou(true); }
+    } finally {
+      if (!silencioso) setSalvando(false);
+    }
   }
 
   async function previaDanfe() {
@@ -562,9 +572,8 @@ export default function DevolucaoPage() {
               </div>
               <div className="eb-centro">
                 <button className="eb" disabled={!pronto || carregando} onClick={previaDanfe}>Prévia do DANFE</button>
-                <button className="eb" disabled={!analise || selecao.length === 0 || carregando} onClick={() => salvarRascunho(false)}>
-                  Salvar rascunho
-                </button>
+                <BotaoProgresso className="eb" ocupado={salvando} falhou={salvarFalhou} disabled={!analise || selecao.length === 0 || carregando}
+                  onClick={() => salvarRascunho(false)} rotulo="Salvar rascunho" rotuloPronto="Salvo ✓" />
                 {analise.producaoLiberada && (
                   <button className="eb eb-emitir" disabled={!pronto || carregando || homolog}
                     title={homolog ? "Desmarque Homologação para emitir em produção" : undefined}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Esqueleto } from "@/components/Esqueleto";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -215,7 +216,7 @@ export default function ConferenciaPrazoPage() {
         {erro ? (
           <p style={{ color: "var(--red)" }}>{erro}</p>
         ) : !dados && carregando ? (
-          <p style={{ color: "var(--text-dim)" }}>Carregando…</p>
+          <Esqueleto linhas={8} />
         ) : totalFornecedores === 0 ? (
           <p style={{ color: "var(--text-dim)" }}>
             Nenhuma nota fiscal encontrada no filtro selecionado.

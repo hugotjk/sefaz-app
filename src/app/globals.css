@@ -802,6 +802,16 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 .eb-segurar .eb-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #b91c1c; opacity: .35; pointer-events: none; }
 .eb-segurar > span { position: relative; }
 
+/* Esqueleto de carregamento */
+.sk-wrap { display: grid; gap: 10px; padding: 4px 0; }
+.sk-linha { border-radius: 6px; background: linear-gradient(90deg, var(--panel-2) 25%, var(--border) 50%, var(--panel-2) 75%); background-size: 200% 100%; animation: sk-brilho 1.3s ease-in-out infinite; }
+@keyframes sk-brilho { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk-linha { animation: none; } }
+
+/* Botão que vira barra de progresso */
+.btn-prog { position: relative; overflow: hidden; }
+.btn-prog-fill { position: absolute; left: 0; top: 0; bottom: 0; background: currentColor; opacity: .2; pointer-events: none; transition: width .15s linear, opacity .3s; }
+
 /* Progresso da emissão (Devolução) */
 .eb-prog { padding: 8px 14px 10px; border-bottom: 1px solid var(--border); }
 .eb-prog-txt { font-size: 13px; color: var(--text-dim); margin-bottom: 6px; }

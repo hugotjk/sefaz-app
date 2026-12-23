@@ -1,5 +1,6 @@
 "use client";
 
+import { BotaoProgresso } from "@/components/BotaoProgresso";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 
 type Status = "OK" | "ERRO" | "PRECOS_DIVERGENTES" | "AGUARDANDO_PRECO" | "EM_PROMOCAO" | "SEM_PRECO_PDV" | "SEM_PRODUTO_PDV" | "SEM_XML";
@@ -247,10 +248,9 @@ export default function ConferenciaMkpPage() {
                     Limpar seleção
                   </button>
                 )}
-                <button type="button" style={{ width: "auto", padding: "5px 12px", fontSize: 12 }} disabled={selecionados.size === 0 || exportando} onClick={exportar}
-                  title="Baixar a planilha de alteração de cadastro (Preço 1 a 4)">
-                  {exportando ? "Gerando…" : "⬇ Exportar planilha de alteração"}
-                </button>
+                <BotaoProgresso style={{ width: "auto", padding: "5px 12px", fontSize: 12 }} ocupado={exportando} disabled={selecionados.size === 0} onClick={exportar}
+                  title="Baixar a planilha de alteração de cadastro (Preço 1 a 4)"
+                  rotulo="⬇ Exportar planilha de alteração" rotuloOcupado="Gerando…" />
                 <button type="button" className="btn-secundario" style={{ width: "auto", padding: "5px 10px", fontSize: 12 }}
                   onClick={() => setModelosAbertos(todosAbertos ? new Set() : new Set(grupos.map(([m]) => m)))}>
                   {todosAbertos ? "Recolher todos" : "Expandir todos"}

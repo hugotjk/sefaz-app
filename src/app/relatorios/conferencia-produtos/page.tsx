@@ -1,5 +1,7 @@
 "use client";
 
+import { BotaoProgresso } from "@/components/BotaoProgresso";
+import { Esqueleto } from "@/components/Esqueleto";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -487,7 +489,7 @@ export default function ConferenciaProdutosPage() {
         {erro ? (
           <p style={{ color: "var(--red)" }}>{erro}</p>
         ) : !dados && carregando ? (
-          <p style={{ color: "var(--text-dim)" }}>Carregando…</p>
+          <Esqueleto linhas={8} />
         ) : totalModelos === 0 ? (
           <p style={{ color: "var(--text-dim)" }}>
             Nenhum produto sem cadastro (de fornecedor com regra completa) no
@@ -527,20 +529,20 @@ export default function ConferenciaProdutosPage() {
                     Limpar seleção
                   </button>
                 )}
-                <button
-                  type="button"
+                <BotaoProgresso
                   className="btn"
                   style={{ padding: "5px 12px", fontSize: 12 }}
-                  disabled={selecionados.size === 0 || exportando}
+                  ocupado={exportando}
+                  disabled={selecionados.size === 0}
                   title={
                     selecionados.size === 0
                       ? "Marque os produtos que quer cadastrar"
                       : "Baixar a planilha de importação (padrão WQS)"
                   }
                   onClick={exportarSelecionados}
-                >
-                  {exportando ? "Gerando…" : "⬇ Exportar planilha"}
-                </button>
+                  rotulo="⬇ Exportar planilha"
+                  rotuloOcupado="Gerando…"
+                />
                 <button
                   type="button"
                   className="btn-secundario"

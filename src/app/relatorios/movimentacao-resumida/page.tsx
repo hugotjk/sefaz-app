@@ -1,5 +1,6 @@
 "use client";
 
+import { Esqueleto } from "@/components/Esqueleto";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -127,7 +128,7 @@ export default function MovimentacaoResumidaPage() {
         {erro && <p style={{ color: "var(--red)" }}>{erro}</p>}
 
         {!erro && carregando && !dados && (
-          <p style={{ color: "var(--text-dim)" }}>Carregando relatório...</p>
+          <Esqueleto linhas={8} />
         )}
 
         {!erro && dados && (

@@ -1,5 +1,7 @@
 "use client";
 
+import { EsqueletoTabela } from "@/components/Esqueleto";
+import { CampoObs } from "@/components/CampoObs";
 import { Fragment, useEffect, useRef, useState } from "react";
 
 interface Emissao {
@@ -121,6 +123,15 @@ export default function NotasEmitidasPage() {
     const ns = lista.filter((e) => controlaCredito(e) && e.creditoStatus === c.v);
     return { ...c, n: ns.length, total: ns.reduce((a, e) => a + Number(e.vNF), 0) };
   });
+  // Sugestões do campo de observação: as já usadas (emitidas e rascunhos), as mais frequentes primeiro.
+  const sugestoesObs = (() => {
+    const cont = new Map<string, number>();
+    for (const x of [...lista.map((e) => e.creditoObs), ...rascunhos.map((r) => r.obs)]) {
+      const v = (x ?? "").trim();
+      if (v) cont.set(v, (cont.get(v) ?? 0) + 1);
+    }
+    return [...cont.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR")).map(([v]) => v);
+  })();
   const termo = busca.trim().toLowerCase();
   const visiveis = lista.filter(
     (e) =>
@@ -243,8 +254,7 @@ export default function NotasEmitidasPage() {
                     <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{r.itens} item(ns){r.caso ? ` · case ${r.caso}` : ""}</td>
                     <td style={{ padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }}>{Number(r.valor).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
                     <td style={{ padding: "6px 8px" }}>
-                      <input defaultValue={r.obs ?? ""} placeholder="obs." maxLength={300}
-                        onBlur={(ev) => { if (ev.target.value.trim() !== (r.obs ?? "")) salvarObsRascunho(r.id, ev.target.value); }}
+                      <CampoObs valorInicial={r.obs ?? ""} sugestoes={sugestoesObs} onSalvar={(v) => salvarObsRascunho(r.id, v)}
                         style={{ width: "100%", minWidth: 180, padding: "2px 6px", fontSize: 12, border: "1px solid var(--border)", borderRadius: 4 }} />
                     </td>
                     <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{new Date(r.updatedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
@@ -281,7 +291,7 @@ export default function NotasEmitidasPage() {
             </tr>
           </thead>
           <tbody>
-            {carregando && <tr><td style={td} colSpan={9}>Carregando...</td></tr>}
+            {carregando && <EsqueletoTabela colunas={9} linhas={8} />}
             {!carregando && lista.length === 0 && <tr><td style={td} colSpan={9}>Nenhuma nota emitida ainda.</td></tr>}
             {grupos.map((g) => (
               <Fragment key={g.id}>
@@ -308,8 +318,7 @@ export default function NotasEmitidasPage() {
                         style={{ fontSize: 12, padding: "1px 2px", fontWeight: 600, color: CREDITO.find((c) => c.v === e.creditoStatus)?.cor, border: "1px solid var(--border)", borderRadius: 4 }}>
                         {CREDITO.map((c) => <option key={c.v} value={c.v}>{c.rotulo}</option>)}
                       </select>
-                      <input defaultValue={e.creditoObs ?? ""} placeholder="obs." maxLength={300}
-                        onBlur={(ev) => { if (ev.target.value.trim() !== (e.creditoObs ?? "")) marcarCredito(e.id, { creditoObs: ev.target.value }); }}
+                      <CampoObs valorInicial={e.creditoObs ?? ""} sugestoes={sugestoesObs} onSalvar={(v) => marcarCredito(e.id, { creditoObs: v })}
                         style={{ width: 150, fontSize: 11, padding: "2px 4px", border: "1px solid var(--border)", borderRadius: 4 }} />
                     </div>
                   ) : <span style={{ color: "var(--text-dim)" }}>—</span>}
