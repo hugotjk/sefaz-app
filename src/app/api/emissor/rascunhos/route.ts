@@ -5,10 +5,24 @@ import { lerNotaOriginal, lerTransporte } from "@/lib/nfe-devolucao";
 
 export const dynamic = "force-dynamic";
 
+/** Valor aproximado do rascunho: soma de quantidade × valor unitário dos itens escolhidos (como na tela de Devolução). */
+function valorDoRascunho(xml: string, selecao: unknown): number {
+  try {
+    const o = lerNotaOriginal(xml);
+    const sel = Array.isArray(selecao) ? (selecao as { nItem: number; qtd: number }[]) : [];
+    return sel.reduce((t, s) => {
+      const it = o.itens.find((x) => x.nItem === s.nItem);
+      return it ? t + Math.round(Number(s.qtd || 0) * Number(it.vUnCom) * 100) / 100 : t;
+    }, 0);
+  } catch {
+    return 0;
+  }
+}
+
 export async function GET() {
   const rascunhos = await prisma.emissaoRascunho.findMany({
     orderBy: { updatedAt: "desc" },
-    select: { id: true, lojaCnpj: true, fornecedor: true, notaOriginalNumero: true, caso: true, obs: true, selecao: true, updatedAt: true },
+    select: { id: true, lojaCnpj: true, fornecedor: true, notaOriginalNumero: true, caso: true, obs: true, selecao: true, updatedAt: true, xmlOriginal: true },
   });
   const lojas = await prisma.emissorLoja.findMany({
     where: { cnpj: { in: Array.from(new Set(rascunhos.map((r) => r.lojaCnpj))) } },
@@ -16,9 +30,10 @@ export async function GET() {
   });
   const nome = new Map(lojas.map((l) => [l.cnpj, l.razaoSocial]));
   return NextResponse.json({
-    rascunhos: rascunhos.map((r) => ({
+    rascunhos: rascunhos.map(({ xmlOriginal, ...r }) => ({
       ...r, loja: nome.get(r.lojaCnpj) ?? r.lojaCnpj,
       itens: Array.isArray(r.selecao) ? r.selecao.length : 0,
+      valor: valorDoRascunho(xmlOriginal, r.selecao),
     })),
   });
 }

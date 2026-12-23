@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 interface Emissao {
   id: string; loja: string; ambiente: number; serie: number; numero: number; chave: string; status: string;
@@ -30,7 +30,45 @@ const COR: Record<string, string> = {
 };
 
 interface Rascunho {
-  id: string; loja: string; fornecedor: string; notaOriginalNumero: string; caso: string; obs: string | null; itens: number; updatedAt: string;
+  id: string; loja: string; fornecedor: string; notaOriginalNumero: string; caso: string; obs: string | null; itens: number; valor: number; updatedAt: string;
+}
+
+/** Botão "Excluir" que só age depois de mantido pressionado até encher (sem janela de confirmação). */
+function BotaoSegurar({ onConcluir, children, ms = 1200, titulo }: { onConcluir: () => void; children: React.ReactNode; ms?: number; titulo?: string }) {
+  const fill = useRef<HTMLSpanElement>(null);
+  const raf = useRef(0);
+  const t0 = useRef(0);
+  const ativo = useRef(false);
+  function passo(agora: number) {
+    if (!ativo.current) return;
+    const p = Math.min(1, (agora - t0.current) / ms);
+    if (fill.current) fill.current.style.width = `${p * 100}%`;
+    if (p >= 1) { ativo.current = false; onConcluir(); return; }
+    raf.current = requestAnimationFrame(passo);
+  }
+  function iniciar() {
+    if (ativo.current) return;
+    ativo.current = true; t0.current = performance.now();
+    if (fill.current) fill.current.style.transition = "none";
+    raf.current = requestAnimationFrame(passo);
+  }
+  function parar() {
+    if (!ativo.current) return;
+    ativo.current = false; cancelAnimationFrame(raf.current);
+    if (fill.current) { fill.current.style.transition = "width .25s"; fill.current.style.width = "0%"; }
+  }
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  return (
+    <button type="button" className="eb eb-perigo eb-segurar" title={titulo}
+      onPointerDown={(e) => { e.preventDefault(); iniciar(); }}
+      onPointerUp={parar} onPointerLeave={parar} onPointerCancel={parar}
+      onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); iniciar(); } }}
+      onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") parar(); }}
+      onContextMenu={(e) => e.preventDefault()}>
+      <span ref={fill} className="eb-fill" />
+      <span>{children}</span>
+    </button>
+  );
 }
 
 export default function NotasEmitidasPage() {
@@ -43,6 +81,7 @@ export default function NotasEmitidasPage() {
   const [just, setJust] = useState("");
   const [filtroCredito, setFiltroCredito] = useState("");
   const [busca, setBusca] = useState("");
+  const [buscaRasc, setBuscaRasc] = useState("");
   const [copiadoId, setCopiadoId] = useState<string | null>(null);
 
   async function carregar() {
@@ -177,32 +216,51 @@ export default function NotasEmitidasPage() {
   return (
     <div>
       {erro && <p className="status-erro">{erro}</p>}
-      {rascunhos.length > 0 && (
-        <div className="card" style={{ marginBottom: 16, fontSize: 13 }}>
-          <b>Rascunhos (não enviados à SEFAZ)</b>
-          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
-            <tbody>
-              {rascunhos.map((r) => (
-                <tr key={r.id} style={{ borderTop: "1px solid var(--border)" }}>
-                  <td style={{ padding: "6px 8px" }}>{r.loja}</td>
-                  <td style={{ padding: "6px 8px" }}>{r.fornecedor} — NF {r.notaOriginalNumero}</td>
-                  <td style={{ padding: "6px 8px" }}>{r.itens} item(ns){r.caso ? ` · case ${r.caso}` : ""}</td>
-                  <td style={{ padding: "6px 8px" }}>
-                    <input defaultValue={r.obs ?? ""} placeholder="obs." maxLength={300}
-                      onBlur={(ev) => { if (ev.target.value.trim() !== (r.obs ?? "")) salvarObsRascunho(r.id, ev.target.value); }}
-                      style={{ width: "100%", minWidth: 180, padding: "2px 6px", fontSize: 12, border: "1px solid var(--border)", borderRadius: 4 }} />
-                  </td>
-                  <td style={{ padding: "6px 8px" }}>{new Date(r.updatedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
-                  <td style={{ padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }}>
-                    <a href={`/emissor-nfe/devolucao?rascunho=${r.id}`}>Abrir</a>{" · "}
-                    <a href="#" onClick={(e) => { e.preventDefault(); excluirRascunho(r.id); }}>Excluir</a>
-                  </td>
+      {rascunhos.length > 0 && (() => {
+        const t = buscaRasc.trim().toLowerCase();
+        const vis = rascunhos.filter((r) => !t || [r.loja, r.fornecedor, r.notaOriginalNumero, r.caso, r.obs].some((x) => (x ?? "").toLowerCase().includes(t)));
+        const thR: React.CSSProperties = { padding: "6px 8px", fontWeight: 600, textAlign: "left" };
+        return (
+          <div className="card" style={{ marginBottom: 16, fontSize: 13 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <b>Rascunhos (não enviados à SEFAZ)</b>
+              <input placeholder="Buscar loja, fornecedor, NF, case ou obs." value={buscaRasc} onChange={(e) => setBuscaRasc(e.target.value)}
+                style={{ marginLeft: "auto", padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 240 }} />
+            </div>
+            <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
+              <thead>
+                <tr style={{ color: "var(--text-dim)", fontSize: 12 }}>
+                  <th style={thR}>Loja</th><th style={thR}>Fornecedor — NF</th><th style={thR}>Itens · case</th>
+                  <th style={{ ...thR, textAlign: "right" }}>Valor</th><th style={thR}>Obs.</th><th style={thR}>Data</th><th style={thR}></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {vis.length === 0 && <tr><td style={{ padding: "6px 8px" }} colSpan={7}>Nenhum rascunho encontrado.</td></tr>}
+                {vis.map((r) => (
+                  <tr key={r.id} style={{ borderTop: "1px solid var(--border)" }}>
+                    <td style={{ padding: "6px 8px" }}>{r.loja}</td>
+                    <td style={{ padding: "6px 8px" }}>{r.fornecedor} — NF {r.notaOriginalNumero}</td>
+                    <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{r.itens} item(ns){r.caso ? ` · case ${r.caso}` : ""}</td>
+                    <td style={{ padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }}>{Number(r.valor).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                    <td style={{ padding: "6px 8px" }}>
+                      <input defaultValue={r.obs ?? ""} placeholder="obs." maxLength={300}
+                        onBlur={(ev) => { if (ev.target.value.trim() !== (r.obs ?? "")) salvarObsRascunho(r.id, ev.target.value); }}
+                        style={{ width: "100%", minWidth: 180, padding: "2px 6px", fontSize: 12, border: "1px solid var(--border)", borderRadius: 4 }} />
+                    </td>
+                    <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{new Date(r.updatedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+                    <td style={{ padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }}>
+                      <div className="eb-acoes" style={{ justifyContent: "flex-end" }}>
+                        <a className="eb" href={`/emissor-nfe/devolucao?rascunho=${r.id}`}>Abrir</a>
+                        <BotaoSegurar titulo="Mantenha pressionado para excluir" onConcluir={() => excluirRascunho(r.id)}>Excluir</BotaoSegurar>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })()}
       <div className="card" style={{ marginBottom: 16, fontSize: 13, display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
         <b>Crédito com fornecedores</b>
         {resumo.map((r) => (

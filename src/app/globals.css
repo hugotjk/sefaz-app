@@ -795,6 +795,18 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 .eb-primario { background: var(--accent); border-color: var(--accent); color: #fff; }
 .eb-perigo { background: transparent; border-color: #b91c1c; color: #b91c1c; }
 .eb-perigo:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+
+/* Botão "segurar para confirmar": o fundo enche da esquerda para a direita enquanto é mantido pressionado */
+.eb-segurar { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.eb-segurar:hover:not(:disabled) { background: transparent; color: #b91c1c; }
+.eb-segurar .eb-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #b91c1c; opacity: .35; pointer-events: none; }
+.eb-segurar > span { position: relative; }
+
+/* Progresso da emissão (Devolução) */
+.eb-prog { padding: 8px 14px 10px; border-bottom: 1px solid var(--border); }
+.eb-prog-txt { font-size: 13px; color: var(--text-dim); margin-bottom: 6px; }
+.eb-prog-trilho { height: 8px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
+.eb-prog-fill { height: 100%; background: #15803d; transition: width .2s linear; }
 .eb-leve { background: transparent; border-color: transparent; color: var(--text-dim); }
 .eb-leve:hover:not(:disabled) { border-color: var(--border); color: var(--text); }
 .eb-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

@@ -48,6 +48,7 @@ export default function DevolucaoPage() {
   const [novaSerie, setNovaSerie] = useState("");
   const [emissao, setEmissao] = useState<Emissao | null>(null);
   const [homolog, setHomolog] = useState(false);
+  const [prog, setProg] = useState<{ pct: number; fase: string } | null>(null);
   const [confirmaProd, setConfirmaProd] = useState<{ loja: string; serie: number | string | null; numero: number | string | null; nf: string; emitente: string; itens: number; valor: string; caso: string } | null>(null);
   const [novoCert, setNovoCert] = useState<File | null>(null);
   const [novaSenha, setNovaSenha] = useState("");
@@ -196,6 +197,18 @@ export default function DevolucaoPage() {
     window.open(url, "_blank");
   }
 
+  // Barra de progresso da emissão: estimada (a SEFAZ não informa o andamento); anda devagar perto do fim e só fecha quando o resultado chega.
+  useEffect(() => {
+    if (!prog || prog.pct >= 100) return;
+    const t0 = performance.now();
+    const id = setInterval(() => {
+      const t = performance.now() - t0;
+      const fase = t < 1500 ? "Assinando a nota…" : t < 3500 ? "Enviando à SEFAZ…" : "Aguardando autorização…";
+      setProg((p) => (p && p.pct < 100 ? { pct: Math.min(92, 100 * (1 - Math.exp(-t / 3000))), fase } : p));
+    }, 150);
+    return () => clearInterval(id);
+  }, [prog === null, prog !== null && prog.pct >= 100]);
+
   async function enviar(prod = false, confirmado = false) {
     if (!arquivo || !analise) return;
     if (prod && !confirmado) {
@@ -210,6 +223,7 @@ export default function DevolucaoPage() {
       return;
     }
     setCarregando(true); setErro(null); setEmissao(null);
+    setProg({ pct: 2, fase: "Assinando a nota…" });
     const fd = new FormData();
     fd.set("acao", "enviar"); fd.set("xml", arquivo); fd.set("ambiente", prod ? "1" : "2");
     fd.set("selecao", JSON.stringify(selecao)); fd.set("infCpl", infFinal); fd.set("caso", caso);
@@ -228,6 +242,8 @@ export default function DevolucaoPage() {
       setErro("O servidor não respondeu. Antes de tentar de novo, confira em “Notas emitidas” se a nota foi gerada (use Consultar se estiver sem resposta).");
     } finally {
       clearTimeout(t);
+      setProg((p) => (p ? { pct: 100, fase: "Concluído" } : p));
+      setTimeout(() => setProg(null), 500);
       setCarregando(false);
     }
   }
@@ -498,6 +514,12 @@ export default function DevolucaoPage() {
           </div>
 
           <div className="eb-barra">
+            {prog && (
+              <div className="eb-prog" role="progressbar" aria-valuenow={Math.round(prog.pct)} aria-valuemin={0} aria-valuemax={100}>
+                <div className="eb-prog-txt">{prog.fase}</div>
+                <div className="eb-prog-trilho"><div className="eb-prog-fill" style={{ width: `${prog.pct}%` }} /></div>
+              </div>
+            )}
             {(aviso || erro) && (
               <div className="eb-barra-msg">
                 {aviso && <p style={{ fontSize: 13, margin: 0 }}>{aviso}</p>}
