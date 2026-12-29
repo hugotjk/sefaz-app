@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { analisarPlanilha } from "@/lib/pedido-importar";
-import { lerAdidas, lojaGrupoDoNome } from "@/lib/pedido-adidas";
+import { lerAdidas, lojaGrupoDoNome, colecaoDoNome } from "@/lib/pedido-adidas";
 import { prisma } from "@/lib/db";
 import { listarModelos } from "@/lib/pedido-modelos";
 
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     const ad = await lerAdidas(buf);
     if (ad.ehAdidas) {
       const g = lojaGrupoDoNome(arq.name);
-      return NextResponse.json({ layout: "adidas", arquivo: arq.name, loja: g.loja, grupo: g.grupo, revisao: g.revisao, totalProdutos: ad.produtos.length, pecas: ad.pecas, valor: Math.round(ad.valor * 100) / 100 });
+      return NextResponse.json({ layout: "adidas", arquivo: arq.name, loja: g.loja, grupo: g.grupo, revisao: g.revisao, colecao: colecaoDoNome(arq.name), totalProdutos: ad.produtos.length, pecas: ad.pecas, valor: Math.round(ad.valor * 100) / 100 });
     }
     const a = await analisarPlanilha(buf);
     const modelos = await listarModelos();

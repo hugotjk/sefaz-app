@@ -88,3 +88,10 @@ export function lojaGrupoDoNome(nome: string): { loja: string; grupo: string | n
   }
   return { loja: loja.join(" ").toUpperCase(), grupo, revisao };
 }
+
+/** Coleção sugerida pelo nome do arquivo: "SS27 P2". */
+export function colecaoDoNome(nome: string): string {
+  const t = nome.replace(/\.xlsx$/i, "").split(/[\s_\-]+/);
+  const est = t.find((x) => /^(SS|FW)\d+$/i.test(x)); const parte = t.find((x) => /^P\d+$/i.test(x));
+  return [est?.toUpperCase(), parte?.toUpperCase()].filter(Boolean).join(" ");
+}

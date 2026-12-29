@@ -24,8 +24,9 @@ export async function POST(req: NextRequest) {
   if (pedidoId) {
     if (!(await prisma.pedido.findUnique({ where: { id: pedidoId }, select: { id: true } }))) return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
   } else {
-    const modelo = String(fd.get("modelo") ?? "").trim(); const nome = String(fd.get("nome") ?? "").trim();
-    if (!modelo || !nome) return NextResponse.json({ error: "Informe o modelo e o nome do pedido." }, { status: 400 });
+    const modelo = String(fd.get("modelo") ?? "").trim(); const colecaoIn = String(fd.get("colecao") ?? "").trim();
+    const nome = String(fd.get("nome") ?? "").trim() || [modelo, colecaoIn].filter(Boolean).join(" ");
+    if (!modelo || !nome) return NextResponse.json({ error: "Informe o modelo do pedido." }, { status: 400 });
     const dataStr = String(fd.get("data") ?? "").trim();
     const ped = await prisma.pedido.create({ data: { slug: await slugUnico(nome), modelo, nome, colecao: String(fd.get("colecao") ?? "").trim() || null, status: "FEITO", dataPedido: dataStr ? new Date(dataStr) : new Date() } });
     pedidoId = ped.id;
