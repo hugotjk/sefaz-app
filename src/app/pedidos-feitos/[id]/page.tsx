@@ -6,7 +6,11 @@ import { Esqueleto } from "@/components/Esqueleto";
 
 interface Q { loja: string; grupo: string | null; tamanhos: Record<string, number>; total: number }
 interface Prod { id: string; ref: string; descricao: string | null; cor: string | null; grupoProduto: string | null; custo: number | null; pdv: number | null; qtds: Q[] }
-type Visao = "produto" | "loja";
+type Visao = "produto" | "loja" | "faturado";
+interface Fat { entrega: string | null; resumo: { pedido: number; faturado: number; falta: number; refsFaturadas: number; refsTotal: number };
+  antecipadas: { notas: number; primeira: string | null; numeros: string[] } | null;
+  produtos: { id: string; ref: string; descricao: string | null; cor: string | null; pedido: number; faturado: number; porTamanho: Record<string, { pedido: number; fat: number }>; porLoja: Record<string, { pedido: number; fat: number }>; cadastro: "ok" | "sem" | "parcial" }[];
+  semPedido: { codigo: string; descricao: string; qtd: number; temCadastro: boolean }[]; lojasSemVinculo: string[]; faturadoSemLoja: number }
 
 const brl = (v: number | null) => (v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const n0 = (v: number) => v.toLocaleString("pt-BR");
@@ -45,6 +49,17 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
 
   function carregar() { return fetch(`/api/pedidos/${params.id}`).then(async (r) => { const j = await r.json(); r.ok ? setD(j) : setErro(j.error); }).catch((e) => setErro(String(e))); }
   useEffect(() => { carregar(); }, [params.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // pedido x notas faturadas (calculado ao abrir; não fica salvo)
+  const [fat, setFat] = useState<Fat | null>(null); const [fatErro, setFatErro] = useState<string | null>(null);
+  const [soSemCad, setSoSemCad] = useState(false); const [copiado, setCopiado] = useState(false);
+  const chaveFat = `${d?.pedido?.dataPedido ?? ""}|${d?.pedido?.totalPecas ?? ""}|${d?.pedido?.modelo ?? ""}`;
+  useEffect(() => {
+    if (!d) return; let vivo = true; setFatErro(null);
+    fetch(`/api/pedidos/${params.id}/faturado`).then(async (r) => { const j = await r.json(); if (!vivo) return; r.ok ? setFat(j) : setFatErro(j.error ?? "Erro ao calcular o faturado."); }).catch((e) => vivo && setFatErro(String(e)));
+    return () => { vivo = false; };
+  }, [chaveFat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fatMap = useMemo(() => new Map((fat?.produtos ?? []).map((x) => [x.id, x])), [fat]);
 
   // calculados por produto (o filtro "só o que foi comprado" vem depois)
   const todos = useMemo(() => (d?.produtos ?? []).map((p) => {
@@ -125,8 +140,22 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
           </div>
         ))}
       </div>
+      {fat?.antecipadas && (
+        <div style={{ margin: "0 0 10px", padding: "8px 10px", border: "1px solid #f59e0b", background: "#fffbeb", borderRadius: 6, fontSize: 13 }}>
+          <b>Faturamento antes da data de entrega:</b> {fat.antecipadas.notas} nota(s) deste modelo foram emitidas antes de {d.pedido.dataPedido ? new Date(d.pedido.dataPedido).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "—"}
+          {fat.antecipadas.primeira ? <> (a primeira em {fat.antecipadas.primeira.split("-").reverse().join("/")})</> : null}. Notas: {fat.antecipadas.numeros.join(", ")}.{" "}
+          <button className="eb" onClick={() => setEdit({ nome: d.pedido.nome, modelo: d.pedido.modelo, colecao: d.pedido.colecao ?? "", data: fat.antecipadas?.primeira ?? (d.pedido.dataPedido ? String(d.pedido.dataPedido).slice(0, 10) : "") })}>Ajustar a data de entrega</button>
+        </div>
+      )}
       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
-        {aba("produto", "Por produto")}{aba("loja", "Por loja")}
+        {aba("produto", "Por produto")}{aba("loja", "Por loja")}{aba("faturado", "Faturado")}
+        {fat && fat.produtos.some((x) => x.cadastro !== "ok") && visao === "produto" && (<>
+          <label style={{ fontSize: 12, marginLeft: 8 }}><input type="checkbox" checked={soSemCad} onChange={(e) => setSoSemCad(e.target.checked)} /> Só sem cadastro ({fat.produtos.filter((x) => x.cadastro !== "ok").length})</label>
+          <button className="eb" onClick={async () => {
+            const linhas = comprados.filter((p) => fatMap.get(p.id)?.cadastro !== "ok").map((p) => [p.ref, p.descricao ?? "", p.cor ?? "", p.grupoProduto ?? "", p.custo ?? "", p.pdv ?? ""].join("\t"));
+            await navigator.clipboard.writeText(["Referência\tDescrição\tCor\tTipo\tCusto\tPDV", ...linhas].join("\n")); setCopiado(true); setTimeout(() => setCopiado(false), 2000);
+          }}>{copiado ? "Copiado ✓" : "Copiar lista sem cadastro"}</button>
+        </>)}
         <input placeholder={visao === "loja" ? "Buscar loja" : "Buscar referência, descrição ou cor"} value={busca} onChange={(e) => setBusca(e.target.value)}
           style={{ marginLeft: "auto", padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 260 }} />
       </div>
@@ -147,10 +176,10 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
           <table className="tabela-notas" style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
             <thead><tr style={{ color: "var(--text-dim)", fontSize: 11 }}>
               <th style={th}>Referência</th><th style={th}>Descrição</th><th style={th}>Cor</th><th style={th}>Tipo</th><th style={thR}>Custo</th><th style={thR}>PDV</th>
-              <th style={thR}>Lojas</th><th style={thR}>Peças</th><th style={th}>Tamanhos (total)</th><th style={thR}>Valor a custo</th>
+              <th style={thR}>Lojas</th><th style={thR}>Peças</th><th style={th}>Tamanhos (total)</th><th style={thR}>Valor a custo</th><th style={th}>Cadastro</th>
             </tr></thead>
             <tbody>
-              {(editando ? todos : comprados).filter((p) => casa(p.ref, p.descricao, p.cor, p.grupoProduto)).map((p) => (
+              {(editando ? todos : comprados).filter((p) => casa(p.ref, p.descricao, p.cor, p.grupoProduto) && (!soSemCad || (fatMap.get(p.id) && fatMap.get(p.id)!.cadastro !== "ok"))).map((p) => (
                 <Fragment key={p.id}>
                   <tr style={{ borderTop: "1px solid var(--border)", cursor: "pointer" }} onClick={() => setAberto(aberto === p.id ? null : p.id)}>
                     {editando ? (<>
@@ -159,9 +188,10 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
                     </>) : (<>
                     <td style={td}>{aberto === p.id ? "▾" : "▸"} {p.ref}</td><td style={td}>{p.descricao}</td><td style={td}>{p.cor}</td><td style={td}>{p.grupoProduto}</td>
                     <td style={tdR}>{brl(p.custo)}</td><td style={tdR}>{brl(p.pdv)}</td></>)}<td style={tdR}>{p.lojas}</td><td style={tdR}>{n0(p.pecas)}</td><td style={td}>{fmtTam(p.tam)}</td><td style={tdR}>{brl(p.valor)}</td>
+                    <td style={td}>{(() => { const c = fatMap.get(p.id)?.cadastro; return !c ? "" : c === "ok" ? <span style={{ color: "#15803d" }}>✓</span> : <span style={{ color: c === "sem" ? "#b91c1c" : "#b45309", fontWeight: 600 }}>{c === "sem" ? "Sem cadastro" : "Parcial"}</span>; })()}</td>
                   </tr>
                   {aberto === p.id && (
-                    <tr><td colSpan={10} style={{ background: "var(--bg-neutral, #f9fafb)", padding: "6px 16px" }}>
+                    <tr><td colSpan={11} style={{ background: "var(--bg-neutral, #f9fafb)", padding: "6px 16px" }}>
                       {editando ? (
                         <div>
                           {[...p.qtds].sort((a, b) => a.loja.localeCompare(b.loja, "pt-BR")).map((q) => (
@@ -186,6 +216,53 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
               ))}
             </tbody>
           </table>
+        )}
+        {visao === "faturado" && (
+          fatErro ? <p className="status-erro" style={{ padding: 12 }}>{fatErro}</p> : !fat ? <div style={{ padding: 12 }}><Esqueleto linhas={6} /><span style={{ fontSize: 12, color: "var(--text-dim)" }}>Calculando o faturado pelas notas…</span></div> : (
+          <div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", padding: 12 }}>
+              {[["Pedido", n0(fat.resumo.pedido)], ["Faturado", n0(fat.resumo.faturado)], ["Falta faturar", n0(fat.resumo.falta)], ["Referências com nota", `${fat.resumo.refsFaturadas} de ${fat.resumo.refsTotal}`]].map(([k, v]) => (
+                <div key={k} style={{ background: "var(--bg-neutral, #f3f4f6)", borderRadius: 8, padding: "8px 12px", minWidth: 110 }}><div style={{ fontSize: 11, color: "var(--text-dim)" }}>{k}</div><div style={{ fontWeight: 600 }}>{v}</div></div>
+              ))}
+            </div>
+            {(fat.lojasSemVinculo.length > 0 || fat.faturadoSemLoja > 0) && <p style={{ margin: "0 12px 8px", fontSize: 12, color: "var(--text-dim)" }}>{fat.faturadoSemLoja > 0 && <>{n0(fat.faturadoSemLoja)} peça(s) faturada(s) para lojas que não consegui ligar ao pedido (entram só no total do produto). </>}{fat.lojasSemVinculo.length > 0 && <>Lojas do pedido sem ligação com o cadastro de lojas: {fat.lojasSemVinculo.slice(0, 12).join(", ")}{fat.lojasSemVinculo.length > 12 ? "…" : ""}.</>}</p>}
+            <table className="tabela-notas" style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead><tr style={{ color: "var(--text-dim)", fontSize: 11 }}><th style={th}>Referência</th><th style={th}>Descrição</th><th style={th}>Cor</th><th style={thR}>Pedido</th><th style={thR}>Faturado</th><th style={thR}>Falta</th><th style={th}>Andamento</th></tr></thead>
+              <tbody>
+                {fat.produtos.filter((x) => casa(x.ref, x.descricao, x.cor)).map((x) => {
+                  const falta = Math.max(0, x.pedido - x.faturado), pct = x.pedido ? Math.min(100, Math.round((x.faturado / x.pedido) * 100)) : 0;
+                  return (
+                    <Fragment key={x.id}>
+                      <tr style={{ borderTop: "1px solid var(--border)", cursor: "pointer" }} onClick={() => setAberto(aberto === x.id ? null : x.id)}>
+                        <td style={td}>{aberto === x.id ? "▾" : "▸"} {x.ref}</td><td style={td}>{x.descricao}</td><td style={td}>{x.cor}</td>
+                        <td style={tdR}>{n0(x.pedido)}</td><td style={tdR}>{n0(x.faturado)}</td><td style={{ ...tdR, color: falta ? "#b45309" : "#15803d", fontWeight: 600 }}>{n0(falta)}</td>
+                        <td style={{ ...td, minWidth: 120 }}><div style={{ background: "#e5e7eb", borderRadius: 4, height: 8, width: 100, display: "inline-block", verticalAlign: "middle" }}><div style={{ background: pct >= 100 ? "#16a34a" : "#2563eb", width: `${pct}%`, height: 8, borderRadius: 4 }} /></div> <span style={{ color: "var(--text-dim)" }}>{pct}%</span></td>
+                      </tr>
+                      {aberto === x.id && (
+                        <tr><td colSpan={7} style={{ background: "var(--bg-neutral, #f9fafb)", padding: "6px 16px" }}>
+                          <div style={{ marginBottom: 4 }}><b>Por tamanho</b> (faturado/pedido): {Object.entries(x.porTamanho).sort((a, b) => ordTam(a[0], b[0])).map(([k, v]) => `${k}: ${v.fat}/${v.pedido}`).join("   ")}</div>
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 4 }}>
+                            {Object.entries(x.porLoja).sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([l, v]) => <div key={l}><b>{l}</b> · {v.fat}/{v.pedido}</div>)}
+                          </div>
+                        </td></tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+            {fat.semPedido.length > 0 && (
+              <div style={{ padding: 12 }}>
+                <b>Faturado sem pedido</b> <span style={{ color: "var(--text-dim)", fontSize: 12 }}>(notas deste modelo, depois da entrega, de referências que não estão no pedido)</span>
+                <table className="tabela-notas" style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginTop: 6 }}>
+                  <thead><tr style={{ color: "var(--text-dim)", fontSize: 11 }}><th style={th}>Código/Referência</th><th style={th}>Descrição</th><th style={thR}>Peças</th><th style={th}>Cadastro</th></tr></thead>
+                  <tbody>{fat.semPedido.map((x) => (
+                    <tr key={x.codigo} style={{ borderTop: "1px solid var(--border)" }}><td style={td}>{x.codigo}</td><td style={td}>{x.descricao}</td><td style={tdR}>{n0(x.qtd)}</td><td style={td}>{x.temCadastro ? "✓" : <span style={{ color: "#b91c1c", fontWeight: 600 }}>Sem cadastro</span>}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </div>)
         )}
         {visao === "loja" && (
           <table className="tabela-notas" style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
