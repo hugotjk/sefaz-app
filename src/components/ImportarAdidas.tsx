@@ -20,6 +20,9 @@ export function ImportarAdidas({ arquivos, pedidos, modelos = [], onFim }: { arq
   const [data, setData] = useState(new Date().toISOString().slice(0, 10));
   const [prog, setProg] = useState<{ i: number; n: number } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // pedidos já existentes do mesmo modelo (primeira palavra) e as lojas que cada um tem: evita criar pedido duplicado
+  const [outros, setOutros] = useState<{ p: PedidoRes; lojas: Set<string> }[]>([]);
+  const [criarMesmoAssim, setCriarMesmoAssim] = useState(false);
 
   useEffect(() => { if (!nomeEd) setNome([modelo.trim(), colecao.trim()].filter(Boolean).join(" ")); }, [modelo, colecao, nomeEd]);
 
@@ -45,6 +48,16 @@ export function ImportarAdidas({ arquivos, pedidos, modelos = [], onFim }: { arq
     const p = pedidos.find((x) => x.id === destino); if (p) setModelo(p.modelo);
   }, [destino, pedidos]);
 
+  const chaveModelo = modelo.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  useEffect(() => {
+    if (destino || !chaveModelo) { setOutros([]); return; }
+    const sim = pedidos.filter((p) => p.modelo.trim().split(/\s+/)[0]?.toLowerCase() === chaveModelo);
+    let vivo = true;
+    Promise.all(sim.map((p) => fetch(`/api/pedidos/${p.id}/lojas`).then((r) => r.json()).then((d) => ({ p, lojas: new Set<string>((d.lojas ?? []).map((l: any) => l.loja)) })).catch(() => ({ p, lojas: new Set<string>() }))))
+      .then((x) => { if (vivo) setOutros(x); });
+    return () => { vivo = false; };
+  }, [destino, chaveModelo, pedidos]);
+
   // lojas repetidas na própria seleção (ex.: original + revisão)
   const repetidas = useMemo(() => {
     const cont = new Map<string, number>();
@@ -60,6 +73,9 @@ export function ImportarAdidas({ arquivos, pedidos, modelos = [], onFim }: { arq
   const marcas = linhas.map((l) => { const primeira = !vistas.has(l.loja); if (l.incluir) vistas.add(l.loja); return primeira; });
   const pendente = linhas.some((l, i) => precisaAcao(l, marcas[i]) && !l.acao) || linhas.some((l) => l.incluir && !l.erro && !l.loja);
   const sel = linhas.filter((l) => l.incluir && !l.erro && l.acao !== "pular");
+  const lojasLote = new Set(linhas.filter((l) => l.incluir && !l.erro).map((l) => l.loja));
+  const comLojasRepetidas = outros.map((o) => ({ ...o, comuns: [...lojasLote].filter((x) => o.lojas.has(x)) }));
+  const avisoDup = !destino && outros.length > 0 && !criarMesmoAssim;
   const faltaMeta = !destino && (!modelo.trim() || !nome.trim());
 
   async function importar() {
@@ -99,6 +115,17 @@ export function ImportarAdidas({ arquivos, pedidos, modelos = [], onFim }: { arq
           <input type="date" value={data} onChange={(e) => setData(e.target.value)} title="Início da entrega" style={inp} />
         </>)}
       </div>
+      {!destino && outros.length > 0 && (
+        <div style={{ margin: "0 0 10px", padding: "8px 10px", border: "1px solid #f59e0b", background: "#fffbeb", borderRadius: 6, fontSize: 12 }}>
+          <b>Já existe pedido deste modelo.</b> Importar como novo pedido pode duplicar as lojas:
+          {comLojasRepetidas.map(({ p, lojas, comuns }) => (
+            <div key={p.id} style={{ marginTop: 4 }}>
+              • <b>{p.nome}</b> — {lojas.size} loja(s){comuns.length ? `, ${comuns.length} delas neste lote (${comuns.slice(0, 6).join(", ")}${comuns.length > 6 ? "…" : ""})` : ", nenhuma deste lote"}{" "}
+              <button type="button" className="eb" style={{ padding: "1px 8px" }} onClick={() => setDestino(p.id)}>Adicionar a este pedido</button>
+            </div>))}
+          <label style={{ display: "block", marginTop: 6 }}><input type="checkbox" checked={criarMesmoAssim} onChange={(e) => setCriarMesmoAssim(e.target.checked)} /> É outro pedido (outra coleção/entrega), criar novo mesmo assim</label>
+        </div>
+      )}
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
         <thead><tr style={{ color: "var(--text-dim)", fontSize: 11, textAlign: "left" }}>
           <th></th><th style={{ padding: "4px 6px" }}>Arquivo</th><th>Loja</th><th>Grupo</th><th style={{ textAlign: "right" }}>Artigos</th><th style={{ textAlign: "right" }}>Peças</th><th style={{ textAlign: "right" }}>Valor a custo</th><th style={{ paddingLeft: 12 }}>Se a loja já existe</th>
@@ -131,8 +158,9 @@ export function ImportarAdidas({ arquivos, pedidos, modelos = [], onFim }: { arq
       </table>
       {erro && <p className="status-erro">{erro}</p>}
       <div style={{ marginTop: 10, display: "flex", gap: 10, alignItems: "center" }}>
-        <BotaoProgresso className="eb eb-primario" ocupado={!!prog} disabled={pendente || faltaMeta || sel.length === 0} onClick={importar}
+        <BotaoProgresso className="eb eb-primario" ocupado={!!prog} disabled={pendente || faltaMeta || avisoDup || sel.length === 0} onClick={importar}
           rotulo={`Importar ${sel.length} arquivo(s)`} rotuloOcupado={prog ? `Importando ${prog.i}/${prog.n}…` : "Importando…"} rotuloPronto="Importado ✓" />
+        {avisoDup && <span style={{ color: "#b45309", fontSize: 12 }}>Escolha "Adicionar a este pedido" ou marque que é outro pedido.</span>}
         {pendente && <span style={{ color: "var(--text-dim)", fontSize: 12 }}>Escolha o que fazer nas lojas que já existem e confira os nomes das lojas.</span>}
       </div>
     </div>
