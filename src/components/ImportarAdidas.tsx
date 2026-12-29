@@ -29,15 +29,16 @@ export function ImportarAdidas({ arquivos, pedidos, modelos = [], onFim }: { arq
   useEffect(() => {
     let vivo = true;
     (async () => {
-      const out: Linha[] = [];
+      const out: Linha[] = []; let col = "";
       for (const f of arquivos) {
         const fd = new FormData(); fd.set("arquivo", f);
         const r = await fetch("/api/pedidos/analisar", { method: "POST", body: fd }); const d = await r.json().catch(() => ({}));
+        if (r.ok && d.layout === "adidas" && !col && d.colecao) col = d.colecao;
         if (r.ok && d.layout === "adidas") out.push({ f, loja: d.loja, grupo: d.grupo ?? "", revisao: d.revisao, produtos: d.totalProdutos, pecas: d.pecas, valor: d.valor, acao: "", incluir: true });
         else out.push({ f, loja: "", grupo: "", revisao: false, produtos: 0, pecas: 0, valor: 0, erro: d.error ?? "Layout não reconhecido (não é planilha do portal adidas).", acao: "", incluir: false });
         if (!vivo) return;
       }
-      setLinhas(out);
+      setLinhas(out); if (col) setColecao((c) => c || col);
     })();
     return () => { vivo = false; };
   }, [arquivos]);
@@ -76,7 +77,7 @@ export function ImportarAdidas({ arquivos, pedidos, modelos = [], onFim }: { arq
   const lojasLote = new Set(linhas.filter((l) => l.incluir && !l.erro).map((l) => l.loja));
   const comLojasRepetidas = outros.map((o) => ({ ...o, comuns: [...lojasLote].filter((x) => o.lojas.has(x)) }));
   const avisoDup = !destino && outros.length > 0 && !criarMesmoAssim;
-  const faltaMeta = !destino && (!modelo.trim() || !nome.trim());
+  const faltaMeta = !destino && !modelo.trim();
 
   async function importar() {
     setErro(null); let pedidoId = destino; const msgs: string[] = []; let pecas = 0;
@@ -111,7 +112,7 @@ export function ImportarAdidas({ arquivos, pedidos, modelos = [], onFim }: { arq
           <input list="modelos-adidas" value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder="Modelo" style={inp} />
           <datalist id="modelos-adidas">{modelos.map((m) => <option key={m} value={m} />)}</datalist>
           <input value={colecao} onChange={(e) => setColecao(e.target.value)} placeholder="Coleção (ex.: SS27 P2)" style={inp} />
-          <input value={nome} onChange={(e) => { setNome(e.target.value); setNomeEd(true); }} placeholder="Nome do pedido" style={{ ...inp, minWidth: 240 }} />
+          <input value={nome} onChange={(e) => { setNome(e.target.value); setNomeEd(e.target.value.trim() !== ""); }} placeholder="Nome do pedido" style={{ ...inp, minWidth: 240 }} />
           <input type="date" value={data} onChange={(e) => setData(e.target.value)} title="Início da entrega" style={inp} />
         </>)}
       </div>
