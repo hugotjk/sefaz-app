@@ -12,7 +12,7 @@ interface PedidoRes { id: string; modelo: string; nome: string }
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Vários arquivos do portal adidas (um por loja) viram UM pedido; se a loja já existe no pedido, pergunta substituir ou somar. */
-export function ImportarAdidas({ arquivos, pedidos, onFim }: { arquivos: File[]; pedidos: PedidoRes[]; onFim: (msg: string) => void }) {
+export function ImportarAdidas({ arquivos, pedidos, modelos = [], onFim }: { arquivos: File[]; pedidos: PedidoRes[]; modelos?: string[]; onFim: (msg: string) => void }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [destino, setDestino] = useState(""); // "" = novo pedido
   const [existentes, setExistentes] = useState<Record<string, { grupo: string | null; pecas: number }>>({});
@@ -92,7 +92,8 @@ export function ImportarAdidas({ arquivos, pedidos, onFim }: { arquivos: File[];
           {pedidos.map((p) => <option key={p.id} value={p.id}>Adicionar a: {p.nome}</option>)}
         </select>
         {!destino && (<>
-          <input value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder="Modelo" style={inp} />
+          <input list="modelos-adidas" value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder="Modelo" style={inp} />
+          <datalist id="modelos-adidas">{modelos.map((m) => <option key={m} value={m} />)}</datalist>
           <input value={colecao} onChange={(e) => setColecao(e.target.value)} placeholder="Coleção (ex.: SS27 P2)" style={inp} />
           <input value={nome} onChange={(e) => { setNome(e.target.value); setNomeEd(true); }} placeholder="Nome do pedido" style={{ ...inp, minWidth: 240 }} />
           <input type="date" value={data} onChange={(e) => setData(e.target.value)} title="Início da entrega" style={inp} />
