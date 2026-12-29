@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { analisarPlanilha } from "@/lib/pedido-importar";
 import { b2Put } from "@/lib/b2";
+import { slugUnico } from "@/lib/pedido-slug";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
 
   const pedido = await prisma.pedido.create({
     data: {
-      modelo, nome, colecao, status: "FEITO", dataPedido: dataStr ? new Date(dataStr) : new Date(),
+      slug: await slugUnico(nome), modelo, nome, colecao, status: "FEITO", dataPedido: dataStr ? new Date(dataStr) : new Date(),
       arquivoNome: arq.name, totalPecas: pecas, totalValor: Math.round(valor * 100) / 100,
       grupos: { final: porGrupo, sugerido: Object.fromEntries(lojas.filter((l) => l.sugerido).map((l) => [l.codigo, l.sugerido])) },
     },

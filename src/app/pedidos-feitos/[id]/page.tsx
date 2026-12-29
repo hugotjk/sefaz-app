@@ -83,9 +83,10 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
 
   async function salvarEdicao() {
     if (!edit) return;
-    await fetch(`/api/pedidos/${params.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(edit) });
+    await fetch(`/api/pedidos/${pid}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(edit) });
     setEdit(null); await carregar();
   }
+  const pid = d?.pedido?.id ?? params.id;
   async function api(url: string, metodo: string, corpo?: unknown) {
     setMsg(null);
     const r = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo ? JSON.stringify(corpo) : undefined });
@@ -96,7 +97,7 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
   const campo = (p: Prod, k: "ref" | "descricao" | "cor" | "grupoProduto" | "custo" | "pdv", larg: number, num = false) => (
     <input key={`${p.id}-${k}-${String((p as any)[k] ?? "")}`} defaultValue={(p as any)[k] ?? ""} inputMode={num ? "decimal" : undefined}
       onClick={(e) => e.stopPropagation()}
-      onBlur={(e) => { const v = e.target.value.trim(); if (v !== String((p as any)[k] ?? "")) api(`/api/pedidos/${params.id}/produtos/${p.id}`, "PATCH", { [k]: num ? v.replace(",", ".") : v }); }}
+      onBlur={(e) => { const v = e.target.value.trim(); if (v !== String((p as any)[k] ?? "")) api(`/api/pedidos/${pid}/produtos/${p.id}`, "PATCH", { [k]: num ? v.replace(",", ".") : v }); }}
       style={{ width: larg, padding: "1px 4px", fontSize: 12, border: "1px solid var(--border)", borderRadius: 4, textAlign: num ? "right" : "left" }} />
   );
   const aba = (v: Visao, r: string) => (
@@ -145,7 +146,7 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
             <input key={k} value={novo[k]} onChange={(e) => setNovo({ ...novo, [k]: e.target.value })} placeholder={{ ref: "Referência", descricao: "Descrição", cor: "Cor", custo: "Custo", pdv: "PDV" }[k]}
               style={{ padding: "3px 6px", border: "1px solid var(--border)", borderRadius: 4, width: k === "descricao" ? 220 : 110 }} />
           ))}
-          <button className="eb eb-primario" disabled={!novo.ref.trim()} onClick={async () => { if (await api(`/api/pedidos/${params.id}/produtos`, "POST", { ...novo, custo: novo.custo.replace(",", "."), pdv: novo.pdv.replace(",", ".") })) setNovo({ ref: "", descricao: "", cor: "", custo: "", pdv: "" }); }}>Adicionar</button>
+          <button className="eb eb-primario" disabled={!novo.ref.trim()} onClick={async () => { if (await api(`/api/pedidos/${pid}/produtos`, "POST", { ...novo, custo: novo.custo.replace(",", "."), pdv: novo.pdv.replace(",", ".") })) setNovo({ ref: "", descricao: "", cor: "", custo: "", pdv: "" }); }}>Adicionar</button>
           <span style={{ color: "var(--text-dim)" }}>Clique no produto para editar as quantidades por loja e tamanho. Tudo salva ao sair do campo.</span>
         </div>
       )}
@@ -172,12 +173,12 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
                       {editando ? (
                         <div>
                           {[...p.qtds].sort((a, b) => a.loja.localeCompare(b.loja, "pt-BR")).map((q) => (
-                            <LinhaQtd key={`${p.id}-${q.loja}-${JSON.stringify(q.tamanhos)}`} loja={q.loja} grupo={q.grupo} tamanhos={q.tamanhos} colunas={tamanhosPedido} onSalvar={(t) => api(`/api/pedidos/${params.id}/qtd`, "PUT", { produtoId: p.id, loja: q.loja, tamanhos: t })} />
+                            <LinhaQtd key={`${p.id}-${q.loja}-${JSON.stringify(q.tamanhos)}`} loja={q.loja} grupo={q.grupo} tamanhos={q.tamanhos} colunas={tamanhosPedido} onSalvar={(t) => api(`/api/pedidos/${pid}/qtd`, "PUT", { produtoId: p.id, loja: q.loja, tamanhos: t })} />
                           ))}
-                          <LinhaQtd key={`${p.id}-nova-${p.qtds.length}`} loja="" grupo={null} tamanhos={{}} colunas={tamanhosPedido} nova onSalvar={(t, loja, grupo) => api(`/api/pedidos/${params.id}/qtd`, "PUT", { produtoId: p.id, loja, grupo, tamanhos: t })} />
+                          <LinhaQtd key={`${p.id}-nova-${p.qtds.length}`} loja="" grupo={null} tamanhos={{}} colunas={tamanhosPedido} nova onSalvar={(t, loja, grupo) => api(`/api/pedidos/${pid}/qtd`, "PUT", { produtoId: p.id, loja, grupo, tamanhos: t })} />
                           <div style={{ marginTop: 6 }}>
                             {confirmaDel === p.id
-                              ? <button className="eb eb-perigo" onClick={async () => { await api(`/api/pedidos/${params.id}/produtos/${p.id}`, "DELETE"); setConfirmaDel(null); }}>Confirmar: excluir o produto e as quantidades</button>
+                              ? <button className="eb eb-perigo" onClick={async () => { await api(`/api/pedidos/${pid}/produtos/${p.id}`, "DELETE"); setConfirmaDel(null); }}>Confirmar: excluir o produto e as quantidades</button>
                               : <button className="eb eb-perigo" onClick={() => setConfirmaDel(p.id)}>Excluir produto</button>}
                           </div>
                         </div>

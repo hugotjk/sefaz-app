@@ -6,7 +6,7 @@ import { Esqueleto } from "@/components/Esqueleto";
 import { BotaoProgresso } from "@/components/BotaoProgresso";
 import { ImportarAdidas } from "@/components/ImportarAdidas";
 
-interface Ped { id: string; modelo: string; nome: string; colecao: string | null; dataPedido: string | null; totalPecas: number; totalValor: number; arquivoNome: string | null }
+interface Ped { id: string; slug: string | null; modelo: string; nome: string; colecao: string | null; dataPedido: string | null; totalPecas: number; totalValor: number; arquivoNome: string | null }
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -136,7 +136,7 @@ export default function PedidosFeitosPage() {
               <tbody>
                 {vis.map((p) => (
                   <tr key={p.id} style={{ borderTop: "1px solid var(--border)" }}>
-                    <td style={{ padding: "5px 8px" }}>{p.modelo}</td><td style={{ padding: "5px 8px" }}><Link href={`/pedidos-feitos/${p.id}`}>{p.nome}</Link></td><td style={{ padding: "5px 8px" }}>{p.colecao ?? "—"}</td>
+                    <td style={{ padding: "5px 8px" }}>{p.modelo}</td><td style={{ padding: "5px 8px" }}><Link href={`/pedidos-feitos/${p.slug ?? p.id}`}>{p.nome}</Link></td><td style={{ padding: "5px 8px" }}>{p.colecao ?? "—"}</td>
                     <td style={{ padding: "5px 8px" }}>{p.dataPedido ? new Date(p.dataPedido).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "—"}</td>
                     <td style={{ padding: "5px 8px", textAlign: "right" }}>{p.totalPecas.toLocaleString("pt-BR")}</td>
                     <td style={{ padding: "5px 8px", textAlign: "right" }}>{brl(p.totalValor)}</td>

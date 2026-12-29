@@ -562,6 +562,7 @@ model PedidoReceita {
 model Pedido {
   id           String   @id @default(cuid())
   modelo       String // modelo/marca como no cadastro do PDV (ex.: THUG NINE, ME LEVA FARM)
+  slug         String?  @unique // endereço amigável: /pedidos-feitos/dubs-verao-27
   nome         String // ex.: "Verão 27 – Etapa 01"
   colecao      String?
   dataPedido   DateTime?
