@@ -11,7 +11,7 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
   });
   if (!p) return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
   return NextResponse.json({
-    pedido: { id: p.id, fornecedor: p.fornecedor, nome: p.nome, colecao: p.colecao, dataPedido: p.dataPedido, totalPecas: p.totalPecas, totalValor: Number(p.totalValor), grupos: p.grupos, arquivoNome: p.arquivoNome },
+    pedido: { id: p.id, modelo: p.modelo, nome: p.nome, colecao: p.colecao, dataPedido: p.dataPedido, totalPecas: p.totalPecas, totalValor: Number(p.totalValor), grupos: p.grupos, arquivoNome: p.arquivoNome },
     produtos: p.produtos.map((x) => ({ id: x.id, ref: x.ref, descricao: x.descricao, cor: x.cor, grupoProduto: x.grupoProduto, custo: x.custo == null ? null : Number(x.custo), pdv: x.pdv == null ? null : Number(x.pdv), qtds: x.qtds })),
   });
 }

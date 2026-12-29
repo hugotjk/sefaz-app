@@ -550,18 +550,18 @@ model PdvConsultaLog {
 // Receita = mapeamento de colunas aprendido de um layout de planilha (por fornecedor), reaproveitado nas próximas.
 model PedidoReceita {
   id          String   @id @default(cuid())
-  fornecedor  String
+  modelo      String
   nome        String
   mapeamento  Json
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  @@index([fornecedor])
+  @@index([modelo])
 }
 
 model Pedido {
   id           String   @id @default(cuid())
-  fornecedor   String
+  modelo       String // modelo/marca como no cadastro do PDV (ex.: THUG NINE, ME LEVA FARM)
   nome         String // ex.: "Verão 27 – Etapa 01"
   colecao      String?
   dataPedido   DateTime?
@@ -578,7 +578,7 @@ model Pedido {
 
   produtos PedidoProduto[]
 
-  @@index([fornecedor])
+  @@index([modelo])
   @@index([dataPedido])
 }
 

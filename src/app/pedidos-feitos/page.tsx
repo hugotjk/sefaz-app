@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Esqueleto } from "@/components/Esqueleto";
 import { BotaoProgresso } from "@/components/BotaoProgresso";
 
-interface Ped { id: string; fornecedor: string; nome: string; colecao: string | null; dataPedido: string | null; totalPecas: number; totalValor: number; arquivoNome: string | null }
+interface Ped { id: string; modelo: string; nome: string; colecao: string | null; dataPedido: string | null; totalPecas: number; totalValor: number; arquivoNome: string | null }
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -20,7 +20,8 @@ export default function PedidosFeitosPage() {
   const [gravando, setGravando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [forn, setForn] = useState(""); const [nome, setNome] = useState(""); const [colecao, setColecao] = useState(""); const [data, setData] = useState(new Date().toISOString().slice(0, 10));
-  const [lojas, setLojas] = useState<{ codigo: string; gestor: string | null; grupo: string | null; sugerido: string | null }[]>([]);
+  const [lojas, setLojas] = useState<{ codigo: string; gestor: string | null; grupo: string | null; sugerido: string | null; tipoLoja: string | null; ativa: boolean }[]>([]);
+  const [tipoF, setTipoF] = useState("");
 
   function recarregar() { fetch("/api/pedidos?status=FEITO").then((r) => r.json()).then((d) => setLista(d.pedidos ?? [])); }
 
@@ -31,14 +32,14 @@ export default function PedidosFeitosPage() {
     const d = await r.json(); setLendo(false);
     if (!r.ok) { setMsg(d.error ?? "Erro ao ler."); return; }
     setAn(d); setNome(f.name.replace(/\.xlsx$/i, "").replace(/_/g, " "));
-    setLojas((d.lojas ?? []).map((l: any) => ({ ...l, sugerido: l.grupo })));
+    setLojas((d.lojas ?? []).map((l: any) => ({ ...l, sugerido: l.grupo }))); setTipoF("");
   }
 
   async function gravar() {
     if (!arq) return;
     setGravando(true); setMsg(null);
     const fd = new FormData();
-    fd.set("arquivo", arq); fd.set("fornecedor", forn); fd.set("nome", nome); fd.set("colecao", colecao); fd.set("data", data);
+    fd.set("arquivo", arq); fd.set("modelo", forn); fd.set("nome", nome); fd.set("colecao", colecao); fd.set("data", data);
     fd.set("lojas", JSON.stringify(lojas.map((l) => ({ codigo: l.codigo, grupo: l.grupo, sugerido: l.sugerido }))));
     const r = await fetch("/api/pedidos/importar", { method: "POST", body: fd });
     const d = await r.json(); setGravando(false);
@@ -52,13 +53,13 @@ export default function PedidosFeitosPage() {
   }, []);
 
   const t = busca.trim().toLowerCase();
-  const vis = (lista ?? []).filter((p) => !t || [p.fornecedor, p.nome, p.colecao].some((x) => (x ?? "").toLowerCase().includes(t)));
+  const vis = (lista ?? []).filter((p) => !t || [p.modelo, p.nome, p.colecao].some((x) => (x ?? "").toLowerCase().includes(t)));
 
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
         <h1 style={{ margin: 0 }}>Pedidos feitos</h1>
-        <input placeholder="Buscar fornecedor, pedido ou coleção" value={busca} onChange={(e) => setBusca(e.target.value)}
+        <input placeholder="Buscar modelo, pedido ou coleção" value={busca} onChange={(e) => setBusca(e.target.value)}
           style={{ marginLeft: "auto", padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 260 }} />
         <button className="eb eb-primario" onClick={() => setImp(!imp)}>{imp ? "Fechar" : "Importar planilha"}</button>
       </div>
@@ -74,22 +75,29 @@ export default function PedidosFeitosPage() {
                 Reconheci <b>{an.totalProdutos}</b> produtos nas abas <b>{an.abas.join(", ")}</b> (tamanhos: {an.tamanhos.join(" ")}). {an.avisos.map((a: string) => <span key={a} className="status-erro"> {a}</span>)}
               </p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-                <input list="forn" placeholder="Fornecedor" value={forn} onChange={(e) => setForn(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
-                <datalist id="forn">{an.fornecedores.map((f: string) => <option key={f} value={f} />)}</datalist>
+                <input list="forn" placeholder="Modelo (ex.: THUG NINE)" value={forn} onChange={(e) => setForn(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
+                <datalist id="forn">{an.modelos.map((f: string) => <option key={f} value={f} />)}</datalist>
                 <input placeholder="Nome do pedido" value={nome} onChange={(e) => setNome(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 260 }} />
                 <input placeholder="Coleção" value={colecao} onChange={(e) => setColecao(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
                 <input type="date" value={data} onChange={(e) => setData(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
               </div>
-              <b>Grupo de cada loja</b> <span style={{ color: "var(--text-dim)" }}>(a loja recebe a quantidade do grupo escolhido; deixe em branco se não comprou)</span>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <b>Grupo de cada loja</b>
+                <select value={tipoF} onChange={(e) => setTipoF(e.target.value)} style={{ fontSize: 12, border: "1px solid var(--border)", borderRadius: 4 }}>
+                  <option value="">Todos os tipos de loja</option>
+                  {Array.from(new Set(lojas.map((l) => l.tipoLoja ?? "Sem tipo"))).sort().map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+                <span style={{ color: "var(--text-dim)" }}>a loja recebe a quantidade do grupo escolhido; deixe em branco se não comprou</span>
+              </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 6, margin: "8px 0 12px", maxHeight: 260, overflowY: "auto" }}>
-                {lojas.map((l, i) => (
-                  <label key={l.codigo + i} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                {lojas.map((l, i) => ({ l, i })).filter(({ l }) => !tipoF || (l.tipoLoja ?? "Sem tipo") === tipoF).map(({ l, i }) => (
+                  <label key={l.codigo + i} title={`${l.tipoLoja ?? "Sem tipo"}${l.ativa ? "" : " · inativa"}`} style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     <span style={{ minWidth: 86 }}>{l.codigo}</span>
                     <select value={l.grupo ?? ""} onChange={(e) => setLojas(lojas.map((x, j) => (j === i ? { ...x, grupo: e.target.value || null } : x)))}
                       style={{ fontSize: 12, border: "1px solid var(--border)", borderRadius: 4 }}>
                       <option value="">—</option>{an.grupos.map((g: string) => <option key={g} value={g}>{g}</option>)}
                     </select>
-                    <span style={{ color: "var(--text-dim)", fontSize: 11 }}>{l.gestor ?? ""}</span>
+                    <span style={{ color: "var(--text-dim)", fontSize: 11 }}>{l.tipoLoja ?? ""}{l.ativa ? "" : " · inativa"}</span>
                   </label>
                 ))}
               </div>
@@ -105,13 +113,13 @@ export default function PedidosFeitosPage() {
           : (
             <table className="tabela-notas" style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead><tr style={{ textAlign: "left", color: "var(--text-dim)", fontSize: 11 }}>
-                <th style={{ padding: "6px 8px" }}>Fornecedor</th><th style={{ padding: "6px 8px" }}>Pedido</th><th style={{ padding: "6px 8px" }}>Coleção</th>
+                <th style={{ padding: "6px 8px" }}>Modelo</th><th style={{ padding: "6px 8px" }}>Pedido</th><th style={{ padding: "6px 8px" }}>Coleção</th>
                 <th style={{ padding: "6px 8px" }}>Data</th><th style={{ padding: "6px 8px", textAlign: "right" }}>Peças</th><th style={{ padding: "6px 8px", textAlign: "right" }}>Valor</th>
               </tr></thead>
               <tbody>
                 {vis.map((p) => (
                   <tr key={p.id} style={{ borderTop: "1px solid var(--border)" }}>
-                    <td style={{ padding: "5px 8px" }}>{p.fornecedor}</td><td style={{ padding: "5px 8px" }}><Link href={`/pedidos-feitos/${p.id}`}>{p.nome}</Link></td><td style={{ padding: "5px 8px" }}>{p.colecao ?? "—"}</td>
+                    <td style={{ padding: "5px 8px" }}>{p.modelo}</td><td style={{ padding: "5px 8px" }}><Link href={`/pedidos-feitos/${p.id}`}>{p.nome}</Link></td><td style={{ padding: "5px 8px" }}>{p.colecao ?? "—"}</td>
                     <td style={{ padding: "5px 8px" }}>{p.dataPedido ? new Date(p.dataPedido).toLocaleDateString("pt-BR") : "—"}</td>
                     <td style={{ padding: "5px 8px", textAlign: "right" }}>{p.totalPecas.toLocaleString("pt-BR")}</td>
                     <td style={{ padding: "5px 8px", textAlign: "right" }}>{brl(p.totalValor)}</td>

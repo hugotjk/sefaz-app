@@ -7,15 +7,15 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 /**
- * Grava o pedido. Campos: arquivo, fornecedor, nome, colecao?, data?, lojas (JSON: [{codigo, grupo}]).
+ * Grava o pedido. Campos: arquivo, modelo, nome, colecao?, data?, lojas (JSON: [{codigo, grupo}]).
  * A quantidade de cada grupo é copiada para TODAS as lojas daquele grupo (todas compram igual).
  */
 export async function POST(req: NextRequest) {
   const fd = await req.formData();
   const arq = fd.get("arquivo");
-  const fornecedor = String(fd.get("fornecedor") ?? "").trim();
+  const modelo = String(fd.get("modelo") ?? "").trim();
   const nome = String(fd.get("nome") ?? "").trim();
-  if (!(arq instanceof File) || !fornecedor || !nome) return NextResponse.json({ error: "Informe a planilha, o fornecedor e o nome do pedido." }, { status: 400 });
+  if (!(arq instanceof File) || !modelo || !nome) return NextResponse.json({ error: "Informe a planilha, o modelo e o nome do pedido." }, { status: 400 });
   const colecao = String(fd.get("colecao") ?? "").trim() || null;
   const dataStr = String(fd.get("data") ?? "").trim();
   let lojas: { codigo: string; grupo: string | null; sugerido?: string | null }[] = [];
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
 
   const pedido = await prisma.pedido.create({
     data: {
-      fornecedor, nome, colecao, status: "FEITO", dataPedido: dataStr ? new Date(dataStr) : new Date(),
+      modelo, nome, colecao, status: "FEITO", dataPedido: dataStr ? new Date(dataStr) : new Date(),
       arquivoNome: arq.name, totalPecas: pecas, totalValor: Math.round(valor * 100) / 100,
       grupos: { final: porGrupo, sugerido: Object.fromEntries(lojas.filter((l) => l.sugerido).map((l) => [l.codigo, l.sugerido])) },
     },
