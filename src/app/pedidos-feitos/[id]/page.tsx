@@ -6,7 +6,7 @@ import { Esqueleto } from "@/components/Esqueleto";
 
 interface Q { loja: string; grupo: string | null; tamanhos: Record<string, number>; total: number }
 interface Prod { id: string; ref: string; descricao: string | null; cor: string | null; grupoProduto: string | null; custo: number | null; pdv: number | null; qtds: Q[] }
-type Visao = "produto" | "loja" | "grupo";
+type Visao = "produto" | "loja";
 
 const brl = (v: number | null) => (v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const n0 = (v: number) => v.toLocaleString("pt-BR");
@@ -65,14 +65,6 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
     return [...m.values()].sort((a, b) => a.loja.localeCompare(b.loja, "pt-BR"));
   }, [d]);
 
-  const grupos = useMemo(() => {
-    const m = new Map<string, { grupo: string; lojas: string[]; produtos: number; pecasPorLoja: number; valorPorLoja: number }>();
-    for (const l of lojas) {
-      const g = l.grupo ?? "—"; const x = m.get(g) ?? { grupo: g, lojas: [], produtos: 0, pecasPorLoja: 0, valorPorLoja: 0 };
-      x.lojas.push(l.loja); x.produtos = Math.max(x.produtos, l.itens.length); x.pecasPorLoja = Math.max(x.pecasPorLoja, l.pecas); x.valorPorLoja = Math.max(x.valorPorLoja, l.valor); m.set(g, x);
-    }
-    return [...m.values()].sort((a, b) => a.grupo.localeCompare(b.grupo, "pt-BR", { numeric: true }));
-  }, [lojas]);
 
   if (erro) return <p className="status-erro">{erro}</p>;
   if (!d) return <Esqueleto linhas={8} />;
@@ -134,7 +126,7 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
         ))}
       </div>
       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
-        {aba("produto", "Por produto")}{aba("loja", "Por loja")}{aba("grupo", "Grupos")}
+        {aba("produto", "Por produto")}{aba("loja", "Por loja")}
         <input placeholder={visao === "loja" ? "Buscar loja" : "Buscar referência, descrição ou cor"} value={busca} onChange={(e) => setBusca(e.target.value)}
           style={{ marginLeft: "auto", padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 260 }} />
       </div>
@@ -185,7 +177,7 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
                       ) : (
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 4 }}>
                         {[...p.qtds].sort((a, b) => a.loja.localeCompare(b.loja, "pt-BR")).map((q) => (
-                          <div key={q.loja}><b>{q.loja}</b> <span style={{ color: "var(--text-dim)" }}>{q.grupo}</span> · {fmtTam(q.tamanhos)} · <b>{q.total}</b></div>
+                          <div key={q.loja}><b>{q.loja}</b> · {fmtTam(q.tamanhos)} · <b>{q.total}</b></div>
                         ))}
                       </div>)}
                     </td></tr>
@@ -198,16 +190,16 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
         {visao === "loja" && (
           <table className="tabela-notas" style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
             <thead><tr style={{ color: "var(--text-dim)", fontSize: 11 }}>
-              <th style={th}>Loja</th><th style={th}>Grupo</th><th style={thR}>Itens</th><th style={thR}>Peças</th><th style={thR}>Valor a custo</th><th style={thR}>Valor a PDV</th>
+              <th style={th}>Loja</th><th style={thR}>Itens</th><th style={thR}>Peças</th><th style={thR}>Valor a custo</th><th style={thR}>Valor a PDV</th>
             </tr></thead>
             <tbody>
               {lojas.filter((l) => casa(l.loja)).map((l) => (
                 <Fragment key={l.loja}>
                   <tr style={{ borderTop: "1px solid var(--border)", cursor: "pointer" }} onClick={() => setAberto(aberto === l.loja ? null : l.loja)}>
-                    <td style={td}>{aberto === l.loja ? "▾" : "▸"} {l.loja}</td><td style={td}>{l.grupo}</td><td style={tdR}>{l.itens.length}</td><td style={tdR}>{n0(l.pecas)}</td><td style={tdR}>{brl(l.valor)}</td><td style={tdR}>{brl(l.valorPdv)}</td>
+                    <td style={td}>{aberto === l.loja ? "▾" : "▸"} {l.loja}</td><td style={tdR}>{l.itens.length}</td><td style={tdR}>{n0(l.pecas)}</td><td style={tdR}>{brl(l.valor)}</td><td style={tdR}>{brl(l.valorPdv)}</td>
                   </tr>
                   {aberto === l.loja && (
-                    <tr><td colSpan={6} style={{ background: "var(--bg-neutral, #f9fafb)", padding: "6px 16px" }}>
+                    <tr><td colSpan={5} style={{ background: "var(--bg-neutral, #f9fafb)", padding: "6px 16px" }}>
                       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                         <thead><tr style={{ color: "var(--text-dim)", fontSize: 11 }}><th style={th}>Referência</th><th style={th}>Descrição</th><th style={th}>Cor</th><th style={th}>Tamanhos</th><th style={thR}>Peças</th><th style={thR}>Valor a custo</th></tr></thead>
                         <tbody>{l.itens.map(({ p, q }) => (
@@ -220,18 +212,6 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
                 </Fragment>
               ))}
             </tbody>
-          </table>
-        )}
-        {visao === "grupo" && (
-          <table className="tabela-notas" style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-            <thead><tr style={{ color: "var(--text-dim)", fontSize: 11 }}>
-              <th style={th}>Grupo</th><th style={thR}>Lojas</th><th style={thR}>Produtos por loja</th><th style={thR}>Peças por loja</th><th style={thR}>Valor por loja</th><th style={th}>Lojas do grupo</th>
-            </tr></thead>
-            <tbody>{grupos.map((g) => (
-              <tr key={g.grupo} style={{ borderTop: "1px solid var(--border)" }}>
-                <td style={td}><b>{g.grupo}</b></td><td style={tdR}>{g.lojas.length}</td><td style={tdR}>{g.produtos}</td><td style={tdR}>{n0(g.pecasPorLoja)}</td><td style={tdR}>{brl(g.valorPorLoja)}</td>
-                <td style={{ ...td, whiteSpace: "normal" }}>{g.lojas.join(", ")}</td>
-              </tr>))}</tbody>
           </table>
         )}
       </div>
@@ -255,8 +235,8 @@ function LinhaQtd({ loja, grupo, tamanhos, colunas, nova, onSalvar }: {
   const inp: React.CSSProperties = { width: 42, padding: "1px 3px", fontSize: 12, textAlign: "right", border: "1px solid var(--border)", borderRadius: 4 };
   return (
     <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap", marginBottom: 3 }}>
-      {nova ? <><input value={l} onChange={(e) => setL(e.target.value)} placeholder="+ loja" style={{ ...inp, width: 100, textAlign: "left" }} /><input value={g} onChange={(e) => setG(e.target.value)} placeholder="Grupo" style={{ ...inp, width: 50, textAlign: "left" }} /></>
-        : <><b style={{ minWidth: 100 }}>{loja}</b><span style={{ color: "var(--text-dim)", minWidth: 36 }}>{grupo}</span></>}
+      {nova ? <><input value={l} onChange={(e) => setL(e.target.value)} placeholder="+ loja" style={{ ...inp, width: 100, textAlign: "left" }} /></>
+        : <><b style={{ minWidth: 100 }}>{loja}</b></>}
       {cols.map((c) => (
         <label key={c} style={{ fontSize: 10, color: "var(--text-dim)" }}>{c}{" "}
           <input value={t[c] ?? ""} onChange={(e) => setT({ ...t, [c]: e.target.value })} onBlur={() => salvar()} inputMode="numeric" style={inp} />
