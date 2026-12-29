@@ -29,7 +29,7 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
       <p style={{ margin: "0 0 4px" }}><Link href="/pedidos-feitos">← Pedidos feitos</Link></p>
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
         <h1 style={{ margin: 0 }}>{d.pedido.nome}</h1>
-        <span style={{ color: "var(--text-dim)", fontSize: 13 }}>{d.pedido.fornecedor}{d.pedido.colecao ? ` · ${d.pedido.colecao}` : ""} · {d.pedido.totalPecas.toLocaleString("pt-BR")} peças · {brl(d.pedido.totalValor)} a custo</span>
+        <span style={{ color: "var(--text-dim)", fontSize: 13 }}>{d.pedido.modelo}{d.pedido.colecao ? ` · ${d.pedido.colecao}` : ""} · {d.pedido.totalPecas.toLocaleString("pt-BR")} peças · {brl(d.pedido.totalValor)} a custo</span>
         <input placeholder="Buscar referência, descrição ou cor" value={busca} onChange={(e) => setBusca(e.target.value)}
           style={{ marginLeft: "auto", padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 260 }} />
       </div>

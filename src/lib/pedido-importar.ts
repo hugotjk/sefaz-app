@@ -15,7 +15,7 @@ export interface ProdutoLido {
 export interface AnalisePlanilha {
   layout: "abas-grupo" | "desconhecido";
   abasLidas: string[]; produtos: ProdutoLido[]; grupos: string[]; tamanhos: string[];
-  lojas: { codigo: string; gestor: string | null; grupo: string | null }[];
+  lojas: { codigo: string; cnpj: string | null; gestor: string | null; grupo: string | null }[];
   avisos: string[]; totalPecas: number; totalValor: number;
 }
 
@@ -91,14 +91,14 @@ export async function analisarPlanilha(buf: Buffer | ArrayBuffer): Promise<Anali
   // lojas: aba RESUMIDO (coluna LOJA, e GRUPO quando vier preenchido)
   const rs = wb.worksheets.find((w) => /^RESUMIDO$/i.test(w.name.trim()));
   if (rs) {
-    let hr = 0, cl = 0, cg = 0, cge = 0;
+    let hr = 0, cl = 0, cg = 0, cge = 0, ccn = 0;
     for (let r = 1; r <= 6 && !hr; r++) rs.getRow(r).eachCell((cell, c) => { const h = norm(txt(cell.value)); if (h === "LOJA") { hr = r; cl = c; } });
     if (hr) {
-      rs.getRow(hr).eachCell((cell, c) => { const h = norm(txt(cell.value)); if (h === "GESTOR") cge = c; if (h === "GRUPO") cg = c; });
+      rs.getRow(hr).eachCell((cell, c) => { const h = norm(txt(cell.value)); if (h === "GESTOR") cge = c; if (h === "CNPJ") ccn = c; if (h === "GRUPO") cg = c; });
       for (let r = hr + 1; r <= rs.rowCount; r++) {
         const cod = txt(rs.getRow(r).getCell(cl).value); if (!cod) continue;
         const g = cg ? norm(txt(rs.getRow(r).getCell(cg).value)) : "";
-        out.lojas.push({ codigo: cod, gestor: cge ? txt(rs.getRow(r).getCell(cge).value) || null : null, grupo: /^G\d+$/.test(g) ? g : null });
+        out.lojas.push({ codigo: cod, cnpj: ccn ? (txt(rs.getRow(r).getCell(ccn).value).replace(/\D/g, "").padStart(14, "0") || null) : null, gestor: cge ? txt(rs.getRow(r).getCell(cge).value) || null : null, grupo: /^G\d+$/.test(g) ? g : null });
       }
     }
   }
