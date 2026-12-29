@@ -545,3 +545,73 @@ model PdvConsultaLog {
 
   @@index([em])
 }
+
+// ---------- Pedidos de compra (importados das planilhas dos fornecedores) ----------
+// Receita = mapeamento de colunas aprendido de um layout de planilha (por fornecedor), reaproveitado nas próximas.
+model PedidoReceita {
+  id          String   @id @default(cuid())
+  fornecedor  String
+  nome        String
+  mapeamento  Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([fornecedor])
+}
+
+model Pedido {
+  id           String   @id @default(cuid())
+  fornecedor   String
+  nome         String // ex.: "Verão 27 – Etapa 01"
+  colecao      String?
+  dataPedido   DateTime?
+  status       String   @default("FEITO") // FEITO | A_FAZER
+  receitaId    String?
+  arquivoChave String? // planilha original no B2
+  arquivoNome  String?
+  // Grupos de lojas do pedido: { "G1": ["BR 55","NA 55"], "G2": [...] } (todas as lojas do grupo compram igual)
+  grupos       Json?
+  totalPecas   Int      @default(0)
+  totalValor   Decimal  @default(0) @db.Decimal(14, 2)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  produtos PedidoProduto[]
+
+  @@index([fornecedor])
+  @@index([dataPedido])
+}
+
+model PedidoProduto {
+  id           String  @id @default(cuid())
+  pedidoId     String
+  ref          String // referência/chave do fornecedor (já com a cor, quando vier junto)
+  descricao    String?
+  cor          String?
+  grupoProduto String? // TSHIRT, SHORT, BOLSA...
+  custo        Decimal? @db.Decimal(14, 4)
+  pdv          Decimal? @db.Decimal(14, 2)
+  fotoChave    String? // foto reduzida no B2
+  extras       Json?
+
+  pedido Pedido      @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  qtds   PedidoQtd[]
+
+  @@index([pedidoId])
+  @@index([ref])
+}
+
+// Quantidade por produto × loja, com os tamanhos num JSON compacto: {"P":2,"M":4}
+model PedidoQtd {
+  id              String  @id @default(cuid())
+  pedidoProdutoId String
+  loja            String // código da loja como nas planilhas ("BR 55")
+  grupo           String? // G1, G2... (origem da quantidade)
+  tamanhos        Json
+  total           Int
+
+  produto PedidoProduto @relation(fields: [pedidoProdutoId], references: [id], onDelete: Cascade)
+
+  @@index([pedidoProdutoId])
+  @@index([loja])
+}
