@@ -22,6 +22,8 @@ export default function PedidosFeitosPage() {
   const [forn, setForn] = useState(""); const [nome, setNome] = useState(""); const [colecao, setColecao] = useState(""); const [data, setData] = useState(new Date().toISOString().slice(0, 10));
   const [lojas, setLojas] = useState<{ codigo: string; gestor: string | null; grupo: string | null; sugerido: string | null; tipoLoja: string | null; ativa: boolean }[]>([]);
   const [tipoF, setTipoF] = useState("");
+  const [nomeEditado, setNomeEditado] = useState(false);
+  useEffect(() => { if (!nomeEditado) setNome([forn.trim(), colecao.trim()].filter(Boolean).join(" ")); }, [forn, colecao, nomeEditado]);
 
   function recarregar() { fetch("/api/pedidos?status=FEITO").then((r) => r.json()).then((d) => setLista(d.pedidos ?? [])); }
 
@@ -31,7 +33,7 @@ export default function PedidosFeitosPage() {
     const r = await fetch("/api/pedidos/analisar", { method: "POST", body: fd });
     const d = await r.json(); setLendo(false);
     if (!r.ok) { setMsg(d.error ?? "Erro ao ler."); return; }
-    setAn(d); setNome(f.name.replace(/\.xlsx$/i, "").replace(/_/g, " "));
+    setAn(d); setNome(""); setNomeEditado(false);
     setLojas((d.lojas ?? []).map((l: any) => ({ ...l, sugerido: l.grupo }))); setTipoF("");
   }
 
@@ -77,7 +79,7 @@ export default function PedidosFeitosPage() {
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
                 <input list="forn" placeholder="Modelo (ex.: THUG NINE)" value={forn} onChange={(e) => setForn(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
                 <datalist id="forn">{an.modelos.map((f: string) => <option key={f} value={f} />)}</datalist>
-                <input placeholder="Nome do pedido" value={nome} onChange={(e) => setNome(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 260 }} />
+                <input placeholder="Nome do pedido (modelo + coleção)" value={nome} onChange={(e) => { setNome(e.target.value); setNomeEditado(true); }} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 260 }} />
                 <input placeholder="Coleção" value={colecao} onChange={(e) => setColecao(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
                 <input type="date" value={data} onChange={(e) => setData(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
               </div>
