@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Esqueleto } from "@/components/Esqueleto";
 import { BotaoProgresso } from "@/components/BotaoProgresso";
+import { ImportarAdidas } from "@/components/ImportarAdidas";
 
 interface Ped { id: string; modelo: string; nome: string; colecao: string | null; dataPedido: string | null; totalPecas: number; totalValor: number; arquivoNome: string | null }
 
@@ -14,6 +15,7 @@ export default function PedidosFeitosPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
   const [imp, setImp] = useState(false);
+  const [multi, setMulti] = useState<File[] | null>(null);
   const [arq, setArq] = useState<File | null>(null);
   const [an, setAn] = useState<any>(null);
   const [lendo, setLendo] = useState(false);
@@ -26,6 +28,15 @@ export default function PedidosFeitosPage() {
   useEffect(() => { if (!nomeEditado) setNome([forn.trim(), colecao.trim()].filter(Boolean).join(" ")); }, [forn, colecao, nomeEditado]);
 
   function recarregar() { fetch("/api/pedidos?status=FEITO").then((r) => r.json()).then((d) => setLista(d.pedidos ?? [])); }
+
+  async function lerVarios(fs: File[]) {
+    setMulti(null); setAn(null); setMsg(null);
+    if (fs.length > 1) { setArq(null); setMulti(fs); return; }
+    const fd = new FormData(); fd.set("arquivo", fs[0]); setLendo(true);
+    const r = await fetch("/api/pedidos/analisar", { method: "POST", body: fd }); const d = await r.json().catch(() => ({})); setLendo(false);
+    if (r.ok && d.layout === "adidas") { setMulti(fs); return; }
+    await ler(fs[0]);
+  }
 
   async function ler(f: File) {
     setArq(f); setAn(null); setMsg(null); setLendo(true);
@@ -68,7 +79,9 @@ export default function PedidosFeitosPage() {
       {msg && !imp && <p className="card" style={{ fontSize: 13 }}>{msg}</p>}
       {imp && (
         <div className="card" style={{ marginBottom: 16, fontSize: 13 }}>
-          <input type="file" accept=".xlsx" onChange={(e) => e.target.files?.[0] && ler(e.target.files[0])} />
+          <input type="file" accept=".xlsx" multiple onChange={(e) => e.target.files?.length && lerVarios(Array.from(e.target.files))} />
+          <span style={{ color: "var(--text-dim)", marginLeft: 8 }}>Pode escolher vários arquivos de uma vez (pedido adidas: um arquivo por loja).</span>
+          {multi && <ImportarAdidas arquivos={multi} pedidos={(lista ?? []).map((p) => ({ id: p.id, modelo: p.modelo, nome: p.nome }))} onFim={(m) => { setMsg(m); setMulti(null); setImp(false); recarregar(); }} />}
           {lendo && <div style={{ marginTop: 8 }}><Esqueleto linhas={3} /></div>}
           {msg && <p className="status-erro">{msg}</p>}
           {an && (
