@@ -19,6 +19,8 @@ const ITENS: NavItem[] = [
   { nome: "Produtos", icone: "👕", href: "/produtos" },
   { nome: "Notas Faturadas", icone: "📄", href: "/notas" },
   { nome: "Relatórios", icone: "📊", href: "/relatorios" },
+  { nome: "Pedidos feitos", icone: "📦", href: "/pedidos-feitos" },
+  { nome: "Pedidos a fazer", icone: "📝", href: "/pedidos-a-fazer" },
   { nome: "Documentações", icone: "🗂️", href: "/documentacoes" },
   { nome: "Certificados", icone: "🔑", href: "/certificados" },
   { nome: "Emissor de NFe", icone: "🧾", href: "/emissor-nfe" },
