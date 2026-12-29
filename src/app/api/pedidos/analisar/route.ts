@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { analisarPlanilha } from "@/lib/pedido-importar";
 import { lerAdidas, lojaGrupoDoNome } from "@/lib/pedido-adidas";
 import { prisma } from "@/lib/db";
+import { listarModelos } from "@/lib/pedido-modelos";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -20,9 +21,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ layout: "adidas", arquivo: arq.name, loja: g.loja, grupo: g.grupo, revisao: g.revisao, totalProdutos: ad.produtos.length, pecas: ad.pecas, valor: Math.round(ad.valor * 100) / 100 });
     }
     const a = await analisarPlanilha(buf);
-    const antigos = (await prisma.pedido.findMany({ distinct: ["modelo"], select: { modelo: true } })).map((f) => f.modelo);
-    const pdv = (await prisma.produto.findMany({ distinct: ["modeloNome"], where: { modeloNome: { not: null } }, select: { modeloNome: true } })).map((m) => m.modeloNome as string);
-    const modelos = Array.from(new Set([...antigos, ...pdv])).sort((x, y) => x.localeCompare(y, "pt-BR"));
+    const modelos = await listarModelos();
     // tipo de loja (marca) pelo CNPJ, do cadastro de lojas
     const cnpjs = a.lojas.map((l) => l.cnpj).filter(Boolean) as string[];
     const refs = cnpjs.length ? await prisma.lojaReferencia.findMany({ where: { cnpj: { in: cnpjs } }, select: { cnpj: true, tipoLoja: true, status: true } }) : [];

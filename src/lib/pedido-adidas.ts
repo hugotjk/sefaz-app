@@ -72,15 +72,19 @@ export async function lerAdidas(buf: Buffer | ArrayBuffer): Promise<LeituraAdida
 /** "adidas_Flamengo_-_SS27_-_MF_-_G2_-_BARRA_FLA.xlsx" ou "..._P2_-_MF_-_BARRA_FLA_G2.xlsx" → { loja: "BARRA FLA", grupo: "G2", revisao } */
 export function lojaGrupoDoNome(nome: string): { loja: string; grupo: string | null; revisao: boolean } {
   const base = nome.replace(/\.xlsx$/i, "");
-  const partes = base.split(/_-_|_/).map((s) => s.trim()).filter(Boolean);
-  const iMF = partes.findIndex((p) => p.toUpperCase() === "MF");
-  const resto = (iMF >= 0 ? partes.slice(iMF + 1) : partes).filter((p) => p.toUpperCase() !== "MF");
+  // aceita "adidas Flamengo - SS27 - MF - G1 - GAVEA FLA", "..._-_MF_-_G2_-_BARRA_FLA" e "BARRA FLA G2"
+  const partes = base.split(/\s+-\s+|_-_|_/).map((x) => x.trim()).filter(Boolean);
+  const iMF = partes.findIndex((x) => x.toUpperCase() === "MF");
+  const resto = (iMF >= 0 ? partes.slice(iMF + 1) : partes);
   let grupo: string | null = null; let revisao = false; const loja: string[] = [];
-  for (const p of resto) {
-    if (/^G\d+$/i.test(p)) grupo = p.toUpperCase();
-    else if (/^REVIS[AÃ]O$/i.test(p)) revisao = true;
-    else if (/^P\d+$/i.test(p) || /^SS\d+|^FW\d+/i.test(p) || /^adidas|^Flamengo$/i.test(p)) continue;
-    else loja.push(p);
+  for (const parte of resto) {
+    for (const p of parte.split(/\s+/)) {
+      if (/^MF$/i.test(p)) continue;
+      if (/^G\d+$/i.test(p)) grupo = p.toUpperCase();
+      else if (/^REVIS[AÃ]O$/i.test(p)) revisao = true;
+      else if (/^P\d+$/i.test(p) || /^SS\d+|^FW\d+/i.test(p) || /^adidas$|^Flamengo$/i.test(p)) continue;
+      else loja.push(p);
+    }
   }
   return { loja: loja.join(" ").toUpperCase(), grupo, revisao };
 }

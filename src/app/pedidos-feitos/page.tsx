@@ -6,7 +6,7 @@ import { Esqueleto } from "@/components/Esqueleto";
 import { BotaoProgresso } from "@/components/BotaoProgresso";
 import { ImportarAdidas } from "@/components/ImportarAdidas";
 
-interface Ped { id: string; modelo: string; nome: string; colecao: string | null; dataPedido: string | null; totalPecas: number; totalValor: number; arquivoNome: string | null }
+interface Ped { id: string; slug: string | null; modelo: string; nome: string; colecao: string | null; dataPedido: string | null; totalPecas: number; totalValor: number; arquivoNome: string | null }
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -16,6 +16,8 @@ export default function PedidosFeitosPage() {
   const [busca, setBusca] = useState("");
   const [imp, setImp] = useState(false);
   const [multi, setMulti] = useState<File[] | null>(null);
+  const [modelos, setModelos] = useState<string[]>([]);
+  useEffect(() => { fetch("/api/pedidos/modelos").then((r) => r.json()).then((d) => setModelos(d.modelos ?? [])).catch(() => {}); }, []);
   const [arq, setArq] = useState<File | null>(null);
   const [an, setAn] = useState<any>(null);
   const [lendo, setLendo] = useState(false);
@@ -81,7 +83,7 @@ export default function PedidosFeitosPage() {
         <div className="card" style={{ marginBottom: 16, fontSize: 13 }}>
           <input type="file" accept=".xlsx" multiple onChange={(e) => e.target.files?.length && lerVarios(Array.from(e.target.files))} />
           <span style={{ color: "var(--text-dim)", marginLeft: 8 }}>Pode escolher vários arquivos de uma vez (pedido adidas: um arquivo por loja).</span>
-          {multi && <ImportarAdidas arquivos={multi} pedidos={(lista ?? []).map((p) => ({ id: p.id, modelo: p.modelo, nome: p.nome }))} onFim={(m) => { setMsg(m); setMulti(null); setImp(false); recarregar(); }} />}
+          {multi && <ImportarAdidas arquivos={multi} modelos={modelos} pedidos={(lista ?? []).map((p) => ({ id: p.id, modelo: p.modelo, nome: p.nome }))} onFim={(m) => { setMsg(m); setMulti(null); setImp(false); recarregar(); }} />}
           {lendo && <div style={{ marginTop: 8 }}><Esqueleto linhas={3} /></div>}
           {msg && <p className="status-erro">{msg}</p>}
           {an && (
@@ -134,8 +136,8 @@ export default function PedidosFeitosPage() {
               <tbody>
                 {vis.map((p) => (
                   <tr key={p.id} style={{ borderTop: "1px solid var(--border)" }}>
-                    <td style={{ padding: "5px 8px" }}>{p.modelo}</td><td style={{ padding: "5px 8px" }}><Link href={`/pedidos-feitos/${p.id}`}>{p.nome}</Link></td><td style={{ padding: "5px 8px" }}>{p.colecao ?? "—"}</td>
-                    <td style={{ padding: "5px 8px" }}>{p.dataPedido ? new Date(p.dataPedido).toLocaleDateString("pt-BR") : "—"}</td>
+                    <td style={{ padding: "5px 8px" }}>{p.modelo}</td><td style={{ padding: "5px 8px" }}><Link href={`/pedidos-feitos/${p.slug ?? p.id}`}>{p.nome}</Link></td><td style={{ padding: "5px 8px" }}>{p.colecao ?? "—"}</td>
+                    <td style={{ padding: "5px 8px" }}>{p.dataPedido ? new Date(p.dataPedido).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "—"}</td>
                     <td style={{ padding: "5px 8px", textAlign: "right" }}>{p.totalPecas.toLocaleString("pt-BR")}</td>
                     <td style={{ padding: "5px 8px", textAlign: "right" }}>{brl(p.totalValor)}</td>
                   </tr>

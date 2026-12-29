@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { lerAdidas } from "@/lib/pedido-adidas";
+import { slugUnico } from "@/lib/pedido-slug";
 import { gravarLoja, guardarOriginal, type Modo } from "@/lib/pedido-gravar";
 
 export const runtime = "nodejs";
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
     const modelo = String(fd.get("modelo") ?? "").trim(); const nome = String(fd.get("nome") ?? "").trim();
     if (!modelo || !nome) return NextResponse.json({ error: "Informe o modelo e o nome do pedido." }, { status: 400 });
     const dataStr = String(fd.get("data") ?? "").trim();
-    const ped = await prisma.pedido.create({ data: { modelo, nome, colecao: String(fd.get("colecao") ?? "").trim() || null, status: "FEITO", dataPedido: dataStr ? new Date(dataStr) : new Date() } });
+    const ped = await prisma.pedido.create({ data: { slug: await slugUnico(nome), modelo, nome, colecao: String(fd.get("colecao") ?? "").trim() || null, status: "FEITO", dataPedido: dataStr ? new Date(dataStr) : new Date() } });
     pedidoId = ped.id;
   }
   const r = await gravarLoja({ pedidoId, loja, grupo, modo, produtos: leitura.produtos });
