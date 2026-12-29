@@ -52,6 +52,7 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
 
   // pedido x notas faturadas (calculado ao abrir; não fica salvo)
   const [fat, setFat] = useState<Fat | null>(null); const [fatErro, setFatErro] = useState<string | null>(null);
+  const [confirmaPedido, setConfirmaPedido] = useState(false);
   const [soSemCad, setSoSemCad] = useState(false); const [copiado, setCopiado] = useState(false);
   const chaveFat = `${d?.pedido?.dataPedido ?? ""}|${d?.pedido?.totalPecas ?? ""}|${d?.pedido?.modelo ?? ""}`;
   useEffect(() => {
@@ -118,6 +119,13 @@ export default function PedidoDetalhe({ params }: { params: { id: string } }) {
         <h1 style={{ margin: 0 }}>{d.pedido.nome}</h1>
         <button className={`eb${editando ? " eb-primario" : ""}`} onClick={() => { setEditando(!editando); setVisao("produto"); setAberto(null); }}>{editando ? "Terminar edição dos itens" : "Editar itens"}</button>
         <button className="eb" onClick={() => setEdit(edit ? null : { nome: d.pedido.nome, modelo: d.pedido.modelo, colecao: d.pedido.colecao ?? "", data: d.pedido.dataPedido ? String(d.pedido.dataPedido).slice(0, 10) : "" })}>{edit ? "Cancelar edição" : "Editar"}</button>
+        {confirmaPedido ? (<>
+          <button className="eb eb-perigo" onClick={async () => {
+            const r = await fetch(`/api/pedidos/${pid}`, { method: "DELETE" });
+            if (r.ok) window.location.href = "/pedidos-feitos"; else { setMsg("Não consegui excluir o pedido."); setConfirmaPedido(false); }
+          }}>Confirmar: excluir o pedido inteiro ({n0(d.pedido.totalPecas)} peças)</button>
+          <button className="eb" onClick={() => setConfirmaPedido(false)}>Não excluir</button>
+        </>) : <button className="eb eb-perigo" style={{ marginLeft: "auto" }} onClick={() => setConfirmaPedido(true)}>Excluir pedido</button>}
       </div>
       {edit && (
         <div className="card" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10, fontSize: 13 }}>
