@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Esqueleto } from "@/components/Esqueleto";
+import { BotaoProgresso } from "@/components/BotaoProgresso";
 
 interface Ped { id: string; fornecedor: string; nome: string; colecao: string | null; dataPedido: string | null; totalPecas: number; totalValor: number; arquivoNome: string | null }
 
@@ -11,6 +13,39 @@ export default function PedidosFeitosPage() {
   const [lista, setLista] = useState<Ped[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
+  const [imp, setImp] = useState(false);
+  const [arq, setArq] = useState<File | null>(null);
+  const [an, setAn] = useState<any>(null);
+  const [lendo, setLendo] = useState(false);
+  const [gravando, setGravando] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [forn, setForn] = useState(""); const [nome, setNome] = useState(""); const [colecao, setColecao] = useState(""); const [data, setData] = useState(new Date().toISOString().slice(0, 10));
+  const [lojas, setLojas] = useState<{ codigo: string; gestor: string | null; grupo: string | null; sugerido: string | null }[]>([]);
+
+  function recarregar() { fetch("/api/pedidos?status=FEITO").then((r) => r.json()).then((d) => setLista(d.pedidos ?? [])); }
+
+  async function ler(f: File) {
+    setArq(f); setAn(null); setMsg(null); setLendo(true);
+    const fd = new FormData(); fd.set("arquivo", f);
+    const r = await fetch("/api/pedidos/analisar", { method: "POST", body: fd });
+    const d = await r.json(); setLendo(false);
+    if (!r.ok) { setMsg(d.error ?? "Erro ao ler."); return; }
+    setAn(d); setNome(f.name.replace(/\.xlsx$/i, "").replace(/_/g, " "));
+    setLojas((d.lojas ?? []).map((l: any) => ({ ...l, sugerido: l.grupo })));
+  }
+
+  async function gravar() {
+    if (!arq) return;
+    setGravando(true); setMsg(null);
+    const fd = new FormData();
+    fd.set("arquivo", arq); fd.set("fornecedor", forn); fd.set("nome", nome); fd.set("colecao", colecao); fd.set("data", data);
+    fd.set("lojas", JSON.stringify(lojas.map((l) => ({ codigo: l.codigo, grupo: l.grupo, sugerido: l.sugerido }))));
+    const r = await fetch("/api/pedidos/importar", { method: "POST", body: fd });
+    const d = await r.json(); setGravando(false);
+    if (!r.ok) { setMsg(d.error ?? "Erro ao gravar."); return; }
+    setMsg(`Importado: ${d.produtos} produtos, ${d.pecas.toLocaleString("pt-BR")} peças (${brl(d.valor)} a custo).${d.avisos?.length ? " " + d.avisos.join(" ") : ""}`);
+    setAn(null); setArq(null); setImp(false); recarregar();
+  }
 
   useEffect(() => {
     fetch("/api/pedidos?status=FEITO").then((r) => r.json()).then((d) => setLista(d.pedidos ?? [])).catch((e) => setErro(String(e.message ?? e)));
@@ -25,7 +60,44 @@ export default function PedidosFeitosPage() {
         <h1 style={{ margin: 0 }}>Pedidos feitos</h1>
         <input placeholder="Buscar fornecedor, pedido ou coleção" value={busca} onChange={(e) => setBusca(e.target.value)}
           style={{ marginLeft: "auto", padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 260 }} />
+        <button className="eb eb-primario" onClick={() => setImp(!imp)}>{imp ? "Fechar" : "Importar planilha"}</button>
       </div>
+      {msg && !imp && <p className="card" style={{ fontSize: 13 }}>{msg}</p>}
+      {imp && (
+        <div className="card" style={{ marginBottom: 16, fontSize: 13 }}>
+          <input type="file" accept=".xlsx" onChange={(e) => e.target.files?.[0] && ler(e.target.files[0])} />
+          {lendo && <div style={{ marginTop: 8 }}><Esqueleto linhas={3} /></div>}
+          {msg && <p className="status-erro">{msg}</p>}
+          {an && (
+            <div style={{ marginTop: 10 }}>
+              <p style={{ margin: "0 0 8px" }}>
+                Reconheci <b>{an.totalProdutos}</b> produtos nas abas <b>{an.abas.join(", ")}</b> (tamanhos: {an.tamanhos.join(" ")}). {an.avisos.map((a: string) => <span key={a} className="status-erro"> {a}</span>)}
+              </p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+                <input list="forn" placeholder="Fornecedor" value={forn} onChange={(e) => setForn(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
+                <datalist id="forn">{an.fornecedores.map((f: string) => <option key={f} value={f} />)}</datalist>
+                <input placeholder="Nome do pedido" value={nome} onChange={(e) => setNome(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6, minWidth: 260 }} />
+                <input placeholder="Coleção" value={colecao} onChange={(e) => setColecao(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
+                <input type="date" value={data} onChange={(e) => setData(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border)", borderRadius: 6 }} />
+              </div>
+              <b>Grupo de cada loja</b> <span style={{ color: "var(--text-dim)" }}>(a loja recebe a quantidade do grupo escolhido; deixe em branco se não comprou)</span>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 6, margin: "8px 0 12px", maxHeight: 260, overflowY: "auto" }}>
+                {lojas.map((l, i) => (
+                  <label key={l.codigo + i} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <span style={{ minWidth: 86 }}>{l.codigo}</span>
+                    <select value={l.grupo ?? ""} onChange={(e) => setLojas(lojas.map((x, j) => (j === i ? { ...x, grupo: e.target.value || null } : x)))}
+                      style={{ fontSize: 12, border: "1px solid var(--border)", borderRadius: 4 }}>
+                      <option value="">—</option>{an.grupos.map((g: string) => <option key={g} value={g}>{g}</option>)}
+                    </select>
+                    <span style={{ color: "var(--text-dim)", fontSize: 11 }}>{l.gestor ?? ""}</span>
+                  </label>
+                ))}
+              </div>
+              <BotaoProgresso className="eb eb-primario" ocupado={gravando} disabled={!forn.trim() || !nome.trim()} onClick={gravar} rotulo="Importar pedido" rotuloOcupado="Gravando…" rotuloPronto="Importado ✓" />
+            </div>
+          )}
+        </div>
+      )}
       <div className="card" style={{ padding: 0, overflowX: "auto" }}>
         {erro ? <p className="status-erro" style={{ padding: 12 }}>{erro}</p>
           : lista === null ? <div style={{ padding: 12 }}><Esqueleto linhas={5} /></div>
@@ -39,7 +111,7 @@ export default function PedidosFeitosPage() {
               <tbody>
                 {vis.map((p) => (
                   <tr key={p.id} style={{ borderTop: "1px solid var(--border)" }}>
-                    <td style={{ padding: "5px 8px" }}>{p.fornecedor}</td><td style={{ padding: "5px 8px" }}>{p.nome}</td><td style={{ padding: "5px 8px" }}>{p.colecao ?? "—"}</td>
+                    <td style={{ padding: "5px 8px" }}>{p.fornecedor}</td><td style={{ padding: "5px 8px" }}><Link href={`/pedidos-feitos/${p.id}`}>{p.nome}</Link></td><td style={{ padding: "5px 8px" }}>{p.colecao ?? "—"}</td>
                     <td style={{ padding: "5px 8px" }}>{p.dataPedido ? new Date(p.dataPedido).toLocaleDateString("pt-BR") : "—"}</td>
                     <td style={{ padding: "5px 8px", textAlign: "right" }}>{p.totalPecas.toLocaleString("pt-BR")}</td>
                     <td style={{ padding: "5px 8px", textAlign: "right" }}>{brl(p.totalValor)}</td>
