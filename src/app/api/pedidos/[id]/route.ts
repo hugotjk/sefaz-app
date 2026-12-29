@@ -23,3 +23,16 @@ export async function DELETE(_: Request, { params }: { params: { id: string } })
   if (p.arquivoChave) await b2Delete(p.arquivoChave).catch(() => {});
   return NextResponse.json({ ok: true });
 }
+
+/** Edita os dados do cabeçalho: { nome?, modelo?, colecao?, data? } */
+export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+  const b = await req.json().catch(() => ({}));
+  const data: Record<string, unknown> = {};
+  if (typeof b.nome === "string" && b.nome.trim()) data.nome = b.nome.trim();
+  if (typeof b.modelo === "string" && b.modelo.trim()) data.modelo = b.modelo.trim();
+  if (typeof b.colecao === "string") data.colecao = b.colecao.trim() || null;
+  if (typeof b.data === "string" && b.data) data.dataPedido = new Date(b.data);
+  if (!Object.keys(data).length) return NextResponse.json({ error: "Nada para alterar." }, { status: 400 });
+  await prisma.pedido.update({ where: { id: params.id }, data });
+  return NextResponse.json({ ok: true });
+}
